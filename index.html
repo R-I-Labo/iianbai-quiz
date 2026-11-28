@@ -129,7 +129,9 @@ body.lock{overflow:hidden}
 .drawn{width:100%;aspect-ratio:8/5;border-radius:10px;border:1px solid var(--line);background:#fff;display:block}
 .answers .txt{font-size:18px;font-weight:700;overflow-wrap:anywhere}
 .sent{color:var(--ok);font-weight:700;font-size:14px;margin:10px 0 0}
-.credit{text-align:center;font-size:12px;color:var(--mute);padding:8px 16px 28px;margin:0}
+.credit{position:fixed;left:max(10px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom));margin:0;text-align:left;font-size:11px;line-height:1.45;color:var(--mute);pointer-events:none;z-index:5;opacity:.85}
+body{padding-bottom:52px}
+@media(max-width:600px){.credit{position:static;padding:0 16px 20px}body{padding-bottom:0}}
 .intro h1{font-size:clamp(34px,5.4vw,54px)}
 .points{list-style:none;padding:0;margin:0;display:grid;gap:10px}
 .points li{position:relative;padding-left:24px;font-size:17px}
@@ -145,12 +147,31 @@ body.lock{overflow:hidden}
 .cols h2{margin-bottom:12px}.cols h2.sub{margin-top:24px;font-size:20px}
 .ptab td{padding:8px 4px}.stepper{display:inline-flex;align-items:center;gap:8px}
 .pv{display:inline-block;min-width:2.2em;text-align:center;font:900 18px "Zen Maru Gothic"}
+.side .card h3{margin-bottom:12px}
+.lbl{font-weight:700;font-size:14px;margin:14px 0 6px}
+.timer{display:inline-flex;align-items:center;padding:4px 12px;border-radius:99px;background:var(--ai);color:var(--bg);font:700 15px "Zen Maru Gothic";font-variant-numeric:tabular-nums;white-space:nowrap}
+.timer.hot{background:var(--ume);color:#fff}
+.qimg{display:block;width:100%;max-width:640px;aspect-ratio:8/5;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:12px;margin-top:12px}
+.qprev{height:64px;aspect-ratio:8/5;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px}
+.padhead{flex-wrap:nowrap}.padinfo{flex:1;min-width:0}
+.qthumb{flex:none;padding:0;border:2px solid var(--line);border-radius:10px;background:#fff;cursor:zoom-in;height:min(16vh,110px);aspect-ratio:8/5;overflow:hidden}
+.qthumb img{width:100%;height:100%;object-fit:contain;display:block}
+.padslot{position:relative}
+.qbig{position:absolute;inset:0;z-index:2;background:rgba(20,16,28,.82);border:0;border-radius:14px;display:grid;place-items:center;gap:8px;cursor:zoom-out;padding:12px;color:#fff;font-size:13px}
+.qbig img{max-width:100%;max-height:calc(100% - 28px);background:#fff;border-radius:10px;object-fit:contain}
+.champ{text-align:center;display:grid;justify-items:center;gap:4px;padding:8px 0}
+.crown{width:110px;height:auto;animation:crown .9s cubic-bezier(.2,1.4,.4,1) both}
+.champ .winner{animation:crown .9s .15s cubic-bezier(.2,1.4,.4,1) both}
+.topsc{font:900 28px "Zen Maru Gothic";margin:0}
+@keyframes crown{from{transform:translateY(-30px) scale(.4);opacity:0}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.crown,.champ .winner{animation:none}}
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:60}
 </style>
 </head>
 <body>
 <header class="top"><span class="logo">いい塩梅クイズ</span><span id="hdr" class="row"></span></header>
 <main class="wrap" id="app"><p class="mute">読み込み中…</p></main>
-<p class="credit">this page is vibecoded thing my friend fr4nker drafted<br><span class="ver"></span></p>
+<p class="credit"><span class="ver"></span><br>this page is vibecoded thing my friend fr4nker drafted</p>
 <div class="toast" id="toast" role="status"></div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';document.head.appendChild(s)"></script>
 <script>
@@ -159,7 +180,7 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}return null};
 const ss=(k,v)=>{try{if(v===undefined)return sessionStorage.getItem(k);if(v===null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,v)}catch(e){}return null};
-const VER='2026.11.28-4',MIN=3,MAX=6,PFX='iianbai-quiz-v1-';
+const VER='2026.11.28-5',MIN=3,MAX=6,PFX='iianbai-quiz-v1-';
 const rid=()=>Math.random().toString(36).slice(2,12);
 let me=ss('iam_pid');if(!me){me='p'+rid();ss('iam_pid',me)}
 let verWarn=false,code=null,role=null,peer=null,hostConn=null,st=null,busy=false,net='',retryT=null,slowT=null,slow=false;
@@ -176,6 +197,14 @@ const sign=d=>(d>0?'+':'')+d;
 const curPts=()=>G().phase==='lobby'?effPts(G(),sortedPlayers().length):gamePts(G());
 const isSweet=(P,k)=>{const mx=Math.max(...P.ask);return mx>0&&P.ask[k]===mx};
 const sweetText=P=>{const ks=P.ask.map((v,k)=>k).filter(k=>k>0&&isSweet(P,k));return ks.length?'ちょうど'+ks.join('人か')+'人':'いい塩梅の人数'};
+const IMGRE=/^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/;
+const okImg=v=>typeof v==='string'&&v.length<500000&&IMGRE.test(v);
+const T_ASK=[0,30,60,90,120,150,180],T_ANS=[0,30,60,90,120];
+const fmtT=sec=>sec?(sec>=60?Math.floor(sec/60)+'分'+(sec%60?(sec%60)+'秒':''):sec+'秒'):'なし';
+let clockOff=0;
+const remain=dl=>dl?Math.max(0,Math.ceil((dl-(Date.now()+clockOff))/1000)):null;
+const mmss=r=>Math.floor(r/60)+':'+String(r%60).padStart(2,'0');
+function timerChip(){const dl=G().deadline;if(!dl)return '';const r=remain(dl);return `<span class="timer ${r<=10?'hot':''}" data-dl="${dl}" aria-label="残り時間">残り ${mmss(r)}</span>`}
 function doneList(ans,ca){const d=ans.filter(p=>ca[p]);return `<div class="donebar" aria-live="polite"><span class="mute">書き終わった人 ${d.length}/${ans.length}</span>${ans.map(p=>`<span class="tag ${ca[p]?'ume':'soft'}">${ca[p]?'✓ ':''}${esc(pname(p))}</span>`).join('')}</div>`}
 const norm=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[\s　・、。,.!！?？「」『』]/g,'').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
 const genCode=()=>Array.from({length:4},()=>'ACDEFGHJKLMNPQRTUVWXY'[Math.floor(Math.random()*21)]).join('');
@@ -267,7 +296,10 @@ function vLobby(){
   <div class="card"><h2>参加者 ${n}人</h2><p class="mute">${MIN}〜${MAX}人で遊べます。</p>${plist(false)}</div>
   ${isHost()?`<div class="card"><h3>周回数（1人あたりの出題回数）</h3><div class="row" style="margin-top:10px">${[1,2,3,4,5].map(r=>`<button class="btn small ${g.rounds===r?'primary':''}" data-act="rounds" data-arg="${r}">${r}回</button>`).join('')}</div>
   <p class="mute">全${n*(g.rounds||1)}問。1周ごとに全員がBANを1つ追加し、最下位の人はさらに1つ解除か追加を選べます。</p><div class="row"><button class="btn primary" data-act="toBan" ${n<MIN||n>MAX?'disabled':''}>BANジャンル決めへ進む</button>${n<MIN?`<span class="mute">あと${MIN-n}人必要です</span>`:''}${n>MAX?`<span class="mute">${MAX}人までです</span>`:''}</div></div>`
-  :`<div class="note">ホストの開始を待っています…（${g.rounds||1}周）</div>`}</div>
+  :`<div class="note">ホストの開始を待っています…（${g.rounds||1}周・出題の制限時間 ${fmtT(g.tAsk||0)}・回答の制限時間 ${fmtT(g.tAns||0)}）</div>`}
+  ${isHost()?`<div class="card"><h3>制限時間</h3><p class="mute">時間切れになると、出題はその問題をスキップ、回答は書きかけの内容を自動で送信して締め切ります。</p>
+  <p class="lbl">出題（問題を考える時間）</p><div class="row">${T_ASK.map(v=>`<button class="btn small ${(g.tAsk||0)===v?'primary':''}" data-act="setTime" data-arg="ask|${v}">${fmtT(v)}</button>`).join('')}</div>
+  <p class="lbl">回答（書く時間）</p><div class="row">${T_ANS.map(v=>`<button class="btn small ${(g.tAns||0)===v?'primary':''}" data-act="setTime" data-arg="ans|${v}">${fmtT(v)}</button>`).join('')}</div></div>`:''}</div>
   <aside class="side">${ptsCard()}</aside></div>`;
 }
 
@@ -301,18 +333,19 @@ function vRban(){
 
 function vPlay(){
   const g=G(),a=asker(),t=curTurn(),ans=answerers(a),ca=curAnswers(),n=g.turn,inGame=order().includes(me);
-  const hd=`<div class="turnhd"><h2>第${n+1}問 <span class="mute">/ 全${total()}問・${Math.floor(n/Math.max(order().length,1))+1}周目</span></h2><span class="chip">出題者: <b>${esc(pname(a))}</b>${a===me?'（あなた）':''}</span></div>`;
-  const qcard=t?`<div class="card">${hd}${t.genre?`<div style="margin-top:12px"><span class="chip">ジャンル: ${esc(t.genre)}</span></div>`:''}<p class="q">${t.question?esc(t.question):'（問題は口頭で出題されています）'}</p></div>`:'';
+  const hd=`<div class="turnhd"><h2>第${n+1}問 <span class="mute">/ 全${total()}問・${Math.floor(n/Math.max(order().length,1))+1}周目</span></h2><span class="row" style="gap:8px">${g.step==='ask'||g.step==='answer'?timerChip():''}<span class="chip">出題者: <b>${esc(pname(a))}</b>${a===me?'（あなた）':''}</span></span></div>`;
+  const qcard=t?`<div class="card">${hd}${t.genre?`<div style="margin-top:12px"><span class="chip">ジャンル: ${esc(t.genre)}</span></div>`:''}<p class="q">${t.question?esc(t.question):(okImg(t.qimg)?'':'（問題は口頭で出題されています）')}</p>${okImg(t.qimg)?`<img class="qimg" src="${t.qimg}" alt="問題の絵">`:''}</div>`:'';
   const proxy=isHost()&&a!==me;
   let body='';
   if(g.step==='ask'){
     if(a===me){
-      body=`<div class="card">${hd}<p>回答者${ans.length}人のうち、${sweetText(curPts())}が正解しそうな問題を考えてください。</p>
+      body=`<div class="card">${hd}${g.note&&g.noteTurn===n?`<p class="note">${esc(g.note)}</p>`:''}<p>回答者${ans.length}人のうち、${sweetText(curPts())}が正解しそうな問題を考えてください。</p>
       <label for="genre">ジャンル</label><input id="genre" data-d maxlength="30" value="${esc(draft.genre||'')}" placeholder="例: 世界の首都">
       <label for="question">問題文</label><textarea id="question" data-d maxlength="400" placeholder="通話で口頭出題する場合は空欄でもOK">${esc(draft.question||'')}</textarea>
+      <div class="row" style="margin-top:10px">${draft.qprev?`<img class="qprev" src="${draft.qprev}" alt="出題用の絵">`:''}<button class="btn small" data-act="qdraw">${draft.qprev?'絵を描き直す':'絵を描いて出題する（任意）'}</button>${draft.qprev?'<button class="btn small" data-act="qdrop">絵を外す</button>':''}</div>
       <label for="answer">正解（回答者には判定まで表示されません）</label><input id="answer" data-d maxlength="80" value="${esc(draft.answer||'')}">
-      <div class="row" style="margin-top:16px"><button class="btn primary" data-act="ask">出題する</button></div></div>`;
-    }else body=`<div class="card">${hd}<p class="q">${esc(pname(a))}さんが問題を考えています…</p>${proxy?`<details style="margin-top:14px"><summary>ホスト用: 出題者が操作できない場合</summary><button class="btn small" data-act="skip">この出題をスキップ</button></details>`:''}</div>`;
+      <div class="row" style="margin-top:16px"><button class="btn primary" data-act="ask">出題する</button></div></div>${draft.qdraw?padUI(null,null,'','ask'):''}`;
+    }else body=`<div class="card">${hd}${g.note&&g.noteTurn===n?`<p class="note">${esc(g.note)}</p>`:''}<p class="q">${esc(pname(a))}さんが問題を考えています…</p>${proxy?`<details style="margin-top:14px"><summary>ホスト用: 出題者が操作できない場合</summary><button class="btn small" data-act="skip">この出題をスキップ</button></details>`:''}</div>`;
   }else if(g.step==='answer'){
     let mine='';
     if(ans.includes(me)){const my=ca[me];
@@ -341,7 +374,8 @@ function vPlay(){
 function vEnd(){
   const {sc,log}=scores(),ids=order().slice().sort((a,b)=>sc[b]-sc[a]),top=sc[ids[0]],win=ids.filter(p=>sc[p]===top);
   const hits={},PP=curPts();log.forEach(l=>{if(isSweet(PP,l.c))hits[l.asker]=(hits[l.asker]||0)+1});
-  return `<div class="grid one"><div class="stage"><div class="card"><p class="mute">優勝</p><div class="winner">${win.map(p=>esc(pname(p))).join('・')}</div><p>${top}点</p></div>
+  return `<div class="grid one"><div class="stage"><div class="card"><div class="champ"><svg class="crown" viewBox="0 0 120 80" aria-hidden="true"><path d="M8 70 L14 22 L38 46 L60 8 L82 46 L106 22 L112 70 Z" fill="var(--yuzu)" stroke="#b07f00" stroke-width="3" stroke-linejoin="round"/><circle cx="14" cy="20" r="6" fill="var(--ume)"/><circle cx="60" cy="8" r="7" fill="var(--ume)"/><circle cx="106" cy="20" r="6" fill="var(--ume)"/><rect x="8" y="64" width="104" height="10" rx="3" fill="#b07f00"/></svg>
+  <p class="mute">優勝</p><div class="winner">${win.map(p=>esc(pname(p))).join('・')}</div><p class="topsc">${top}点</p>${win.includes(me)?'<p class="sent">おめでとうございます！</p>':''}<button class="btn small" data-act="celebrate">もう一度お祝いする</button></div></div>
   <div class="card"><h2>最終結果</h2><table><thead><tr><th>順位</th><th>名前</th><th class="n">いい塩梅出題</th><th class="n">得点</th></tr></thead><tbody>
   ${ids.map(p=>`<tr><td>${ids.findIndex(q=>sc[q]===sc[p])+1}位</td><td>${esc(pname(p))}</td><td class="n">${hits[p]||0}回</td><td class="n"><b>${sc[p]}</b></td></tr>`).join('')}</tbody></table>
   ${isHost()?'<div class="row" style="margin-top:18px"><button class="btn primary" data-act="again">同じメンバーでもう一度</button></div>':'<p class="mute">ホストが次のゲームを始めるまでお待ちください。</p>'}</div></div>
@@ -372,19 +406,23 @@ function render(){
 /* ---------- drawing pad ---------- */
 const COLORS=['#1f1b2b','#ffffff','#cf2f47','#f08a24','#f4b400','#2e9e5b','#2f6fe0','#8a4fd6','#8b5a2b','#ff9ec4'];
 const HEX=/^#[0-9a-f]{6}$/i;
+const curKey=()=>(G().gen||0)+'_'+G().turn;
 const pad={full:true,tool:'pen',color:'#1f1b2b',size:8,undo:[],redo:[],dirty:false,drawing:false,key:null};
 let cv=null,cx=null,pendingRender=false,last=null;
-function padUI(t,my,status){
+function padUI(t,my,status,mode){
   const col=HEX.test(pad.color)?pad.color:'#1f1b2b';
-  return `<div class="pad ${pad.full?'full':''}"><div class="padhead"><div><h3>あなたの回答</h3>${pad.full&&t?`<p class="padq">${t.question?esc(t.question):'（問題は口頭で出題されています）'}</p>`:'<p class="mute">絵でも文字でも、両方でもOK</p>'}</div><button class="btn small" data-act="full">${pad.full?'小さく表示':'全画面で描く'}</button></div>
+  const ask=mode==='ask',qi=t&&okImg(t.qimg)?t.qimg:'';
+  return `<div class="pad full"><div class="padhead"><div class="padinfo"><div class="row" style="gap:8px"><h3>${ask?'問題の絵を描く':'あなたの回答'}</h3>${t&&t.genre?`<span class="chip">ジャンル: ${esc(t.genre)}</span>`:''}${timerChip()}</div>
+  ${ask?'<p class="mute">描き終わったら「描き終わった」を押して、出題フォームに戻ってください。</p>':t?`<p class="padq">${t.question?esc(t.question):(qi?'':'（問題は口頭で出題されています）')}</p>`:''}</div>
+  ${qi?`<button class="qthumb" data-act="qbig" aria-label="問題の絵を大きく表示"><img src="${qi}" alt="問題の絵"></button>`:''}</div>
   <div class="tools" role="toolbar" aria-label="お絵かきツール">
   <div class="tg">${[['pen','ペン'],['eraser','消しゴム'],['fill','塗りつぶし']].map(([k,l])=>`<button class="btn small ${pad.tool===k?'primary':''}" data-act="tool" data-arg="${k}" aria-pressed="${pad.tool===k}">${l}</button>`).join('')}</div>
   <div class="tg">${COLORS.map(c=>`<button class="swatch ${col===c&&pad.tool!=='eraser'?'on':''}" style="background:${c}" data-act="color" data-arg="${c}" aria-label="色 ${c}"></button>`).join('')}<input type="color" id="colorpick" value="${col}" aria-label="色を自由に選ぶ"></div>
   <div class="tg"><label for="thick" class="inl">太さ</label><input type="range" id="thick" min="1" max="60" value="${pad.size}"><span class="dot" id="dot"></span></div>
   <div class="tg"><button class="btn small" data-act="undo" ${pad.undo.length?'':'disabled'}>元に戻す</button><button class="btn small" data-act="redo" ${pad.redo.length?'':'disabled'}>やり直す</button><button class="btn small" data-act="clearPad">全部消す</button></div>
-  </div><div id="padslot" class="padslot"></div>
-  <div class="row padsend"><input id="myans" data-d data-enter="answer" maxlength="80" value="${esc(draft.myans??(my?my.text:''))}" placeholder="文字で回答（任意）" aria-label="文字で回答"><button class="btn primary" data-act="answer">${my?'送り直す':'回答を送信'}</button></div>
-  <div class="padfoot">${my?`<p class="sent">送信済み${my.hasImg?'（絵あり）':''}${my.text?'：'+esc(my.text):''}。全員がそろうまで送り直せます。</p>`:''}${status||''}</div></div>`;
+  </div><div id="padslot" class="padslot">${qi&&draft.qbig?`<button class="qbig" data-act="qbig" aria-label="閉じる"><img src="${qi}" alt="問題の絵（拡大）"><span>タップで閉じる</span></button>`:''}</div>
+  ${ask?'<div class="row padsend"><button class="btn primary" data-act="qdone">描き終わった</button></div>':`<div class="row padsend"><input id="myans" data-d data-enter="answer" maxlength="80" value="${esc(draft.myans??(my?my.text:''))}" placeholder="文字で回答（任意）" aria-label="文字で回答"><button class="btn primary" data-act="answer">${my?'送り直す':'回答を送信'}</button></div>
+  <div class="padfoot">${my?`<p class="sent">送信済み${my.hasImg?'（絵あり）':''}${my.text?'：'+esc(my.text):''}。全員がそろうまで送り直せます。</p>`:''}${status||''}</div>`}</div>`;
 }
 function paintDot(){const d=document.getElementById('dot');if(!d)return;const z=Math.max(2,Math.min(pad.size,40));d.style.setProperty('--s',z+'px');d.style.setProperty('--c',pad.tool==='eraser'?'#ffffff':pad.color)}
 function blank(){cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height)}
@@ -428,7 +466,7 @@ function ensureCanvas(){
 function mountPad(){
   const slot=document.getElementById('padslot');if(!slot)return;ensureCanvas();
   const key=(G().gen||0)+'_'+G().turn;
-  if(pad.key!==key){pad.key=key;blank();pad.undo=[];pad.redo=[];pad.dirty=false;pad.full=true;slot.appendChild(cv);render();return}
+  if(pad.key!==key){pad.key=key;blank();pad.undo=[];pad.redo=[];pad.dirty=false;slot.appendChild(cv);render();return}
   slot.appendChild(cv);paintDot();
   if(padRO)padRO.disconnect();if(window.ResizeObserver){padRO=new ResizeObserver(fitPad);padRO.observe(slot)}fitPad();
 }
@@ -449,19 +487,27 @@ function viewFor(pid){
   const bans=st.bans.map(b=>need&&b.r===g.br&&!allIn?(b.by===pid?Object.assign({},b,{pending:true}):{id:b.id,by:b.by,r:b.r,hidden:true,g:''}):b);
   const live=(gen,n)=>gen===g.gen&&n===g.turn&&(g.step==='judge'||g.step==='result');
   const players=st.players;
-  const turns={};for(const [k,t] of Object.entries(st.turns))turns[k]=t.done||t.asker===pid||live(t.gen,t.n)?t:Object.assign({},t,{answer:''});
+  const turns={};for(const [k,t] of Object.entries(st.turns)){let x=t.done||t.asker===pid||live(t.gen,t.n)?t:Object.assign({},t,{answer:''});if(x.qimg&&!(t.gen===g.gen&&t.n===g.turn))x=Object.assign({},x,{qimg:''});turns[k]=x}
   const answers={};for(const [k,a] of Object.entries(st.answers)){if(a.gen!==g.gen||a.n!==g.turn)continue;
     if(live(a.gen,a.n))answers[k]=a;else if(a.pid===pid)answers[k]={gen:a.gen,n:a.n,pid:a.pid,text:a.text,hasImg:!!a.img};else answers[k]={gen:a.gen,n:a.n,pid:a.pid,submitted:true}}
   return JSON.parse(JSON.stringify({game:g,players,turns,answers,bans}));
 }
+let lastStepKey='';
 function commit(){
+  const g=st.game,sk=[g.gen,g.phase,g.turn,g.step].join('/');
+  if(sk!==lastStepKey){lastStepKey=sk;g.deadline=g.phase==='play'&&g.step==='ask'&&g.tAsk?Date.now()+g.tAsk*1000:g.phase==='play'&&g.step==='answer'&&g.tAns?Date.now()+g.tAns*1000:0}
   ss('iam_hstate_'+code,JSON.stringify(st));
-  for(const [c,pid] of conns)if(c.open)try{c.send({t:'state',s:viewFor(pid),v:VER})}catch(e){}
+  for(const [c,pid] of conns)if(c.open)try{c.send({t:'state',s:viewFor(pid),v:VER,now:Date.now()})}catch(e){}
   apply(viewFor(me));
 }
 const hAsker=()=>st.game.order[st.game.turn%st.game.order.length];
+setInterval(()=>{if(role!=='host'||!st)return;const g=st.game;if(g.phase!=='play'||!g.deadline)return;const now=Date.now();
+  if(g.step==='ask'&&now>g.deadline+4000){st.turns[hk(g.gen,g.turn)]={gen:g.gen,n:g.turn,asker:hAsker(),skip:true,done:true,results:{}};g.note=`時間切れのため第${g.turn+1}問（${(st.players[hAsker()]||{}).name||''}さんの出題）はスキップされました`;R.next(g.host,null,true);g.noteTurn=g.turn;commit()}
+  else if(g.step==='answer'&&now>g.deadline+3000){R.close(g.host,null,true);commit()}},500);
 const hTotal=()=>st.game.order.length*st.game.rounds;
 const R={
+  setTime(pid,d){const g=st.game;if(pid!==g.host||g.phase!=='lobby')return 'ゲーム開始前にホストだけが変更できます';const [k,v]=String(d).split('|'),x=+v;
+    if(k==='ask'&&T_ASK.includes(x))g.tAsk=x;else if(k==='ans'&&T_ANS.includes(x))g.tAns=x;else return 'できません'},
   rounds(pid,d){if(pid!==st.game.host||st.game.phase!=='lobby')return 'ホストのみ変更できます';st.game.rounds=[1,2,3,4,5].includes(+d)?+d:1},
   kick(pid,d){if(pid!==st.game.host||st.game.phase!=='lobby'||d===pid)return 'できません';delete st.players[d];for(const [c,p] of conns)if(p===d){try{c.send({t:'kicked'})}catch(e){}setTimeout(()=>c.close(),300)}},
   leave(pid){if(st.game.phase==='lobby'&&pid!==st.game.host)delete st.players[pid]},
@@ -471,7 +517,7 @@ const R={
   start(pid){if(pid!==st.game.host||st.game.phase!=='ban')return 'できません';const ids=Object.keys(st.players);if(!ids.every(p=>st.bans.some(b=>b.by===p&&b.r===st.game.br)))return '全員のBANが決まっていません';
     for(let i=ids.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]]}Object.assign(st.game,{phase:'play',order:ids,turn:0,step:'ask'})},
   ask(pid,d){const g=st.game;if(g.phase!=='play'||g.step!=='ask'||pid!==hAsker())return '出題者ではありません';const answer=clip(d&&d.answer,80);if(!answer)return '正解を入力してください';
-    st.turns[hk(g.gen,g.turn)]={gen:g.gen,n:g.turn,asker:pid,genre:clip(d.genre,30),question:clip(d.question,400),answer,results:{},done:false};g.step='answer'},
+    st.turns[hk(g.gen,g.turn)]={gen:g.gen,n:g.turn,asker:pid,genre:clip(d.genre,30),question:clip(d.question,400),qimg:okImg(d.qimg)?d.qimg:'',answer,results:{},done:false};g.step='answer'},
   skip(pid){const g=st.game,ao=st.players[hAsker()];if(g.phase!=='play'||pid!==g.host||!(g.step==='ask'||(g.step==='judge'&&ao&&ao.online===false)))return 'できません';st.turns[hk(g.gen,g.turn)]={gen:g.gen,n:g.turn,asker:hAsker(),skip:true,done:true,results:{}};return R.next(pid,null,true)},
   answer(pid,d){const g=st.game;if(g.phase!=='play'||g.step!=='answer'||pid===hAsker()||!g.order.includes(pid))return '回答を受け付けていません';
     const text=clip(d&&d.text,80);let img=d&&typeof d.img==='string'?d.img:'';if(img&&(!/^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(img)||img.length>500000))img='';
@@ -526,9 +572,11 @@ function startHost(c,name,saved,tries=0){
 }
 
 /* ---------- client ---------- */
-function apply(s){
+function apply(s,now){
+  if(now)clockOff=now-Date.now();
   const k=g=>g&&[g.gen,g.turn,g.step,g.phase,g.br].join('/');
-  if(S.game&&k(S.game)!==k(s.game))['genre','question','answer','myans','ban','unsel','xban','lowMode'].forEach(x=>delete draft[x]);
+  if(S.game&&k(S.game)!==k(s.game))['genre','question','answer','myans','ban','unsel','xban','lowMode','qdraw','qprev','qbig','banOk'].forEach(x=>delete draft[x]);
+  if(S.game&&S.game.phase!=='end'&&s.game&&s.game.phase==='end')setTimeout(celebrate,300);
   Object.assign(S,s);render();
 }
 function startClient(c,name){
@@ -546,7 +594,7 @@ function retry(c,name,ms){clearTimeout(retryT);retryT=setTimeout(()=>{if(role===
 function connectHost(c,name){
   const conn=peer.connect(PFX+c,{reliable:true});hostConn=conn;setTimeout(()=>{if(role==='client'&&hostConn===conn&&!conn.open){try{conn.close()}catch(e){}retry(c,name,500)}},12000);
   conn.on('open',()=>{net='ok';conn.send({t:'hello',pid:me,name,v:VER});ss('iam_room',c);ss('iam_role','client');setHash(c);render()});
-  conn.on('data',m=>{if(!m||typeof m!=='object')return;if(m.t==='state'){const w=m.v!==VER;if(w!==verWarn){verWarn=w}apply(m.s)}else if(m.t==='err')toast(String(m.m||''));else if(m.t==='kicked'){toast('ホストにより部屋から外されました');stop()}});
+  conn.on('data',m=>{if(!m||typeof m!=='object')return;if(m.t==='state'){verWarn=m.v!==VER;apply(m.s,m.now)}else if(m.t==='err')toast(String(m.m||''));else if(m.t==='kicked'){toast('ホストにより部屋から外されました');stop()}});
   conn.on('close',()=>{if(role!=='client'||conn!==hostConn)return;net='lost';render();retry(c,name,3000)});
 }
 function stop(){
@@ -577,14 +625,16 @@ const A={
     if(!answer)return toast('正解を入力してください（判定に使います）');
     const hit=activeBans().map(b=>b.g).find(b=>genre&&(norm(genre).includes(norm(b))||norm(b).includes(norm(genre))));
     if(hit&&draft.banOk!==genre){draft.banOk=genre;return toast(`「${hit}」はBANされています。別ジャンルなら、もう一度「出題する」を押してください。`)}
-    delete draft.banOk;act('ask',{genre,question,answer})},
-  answer(){const v=clip(draft.myans,80),img=exportPad();if(!v&&!img)return toast('絵を描くか、文字を入力してください');act('answer',{text:v,img});toast('回答を送信しました')},
+    delete draft.banOk;act('ask',{genre,question,answer,qimg:draft.qprev||''})},
+  answer(){const v=clip(draft.myans,80),img=pad.key===curKey()?exportPad():'';if(!v&&!img)return toast('絵を描くか、文字を入力してください');act('answer',{text:v,img});toast('回答を送信しました')},
   tool(k){if(['pen','eraser','fill'].includes(k)){pad.tool=k;render()}},
   color(c){if(HEX.test(c)){pad.color=c;if(pad.tool==='eraser')pad.tool='pen';render()}},
   undo(){if(!pad.undo.length)return;pad.redo.push(cx.getImageData(0,0,cv.width,cv.height));cx.putImageData(pad.undo.pop(),0,0);pad.dirty=true;render()},
   redo(){if(!pad.redo.length)return;pad.undo.push(cx.getImageData(0,0,cv.width,cv.height));cx.putImageData(pad.redo.pop(),0,0);pad.dirty=true;render()},
   clearPad(){if(!cv)return;snap();blank();pad.dirty=false;render()},
-  full(){pad.full=!pad.full;render();if(pad.full)try{scrollTo(0,0)}catch(e){}},
+  qdraw(){draft.qdraw=true;render()},qdone(){draft.qprev=pad.key===curKey()?exportPad():'';draft.qdraw=false;render()},qdrop(){draft.qprev='';if(cv){blank();pad.dirty=false;pad.undo=[];pad.redo=[]}render()},
+  qbig(){draft.qbig=!draft.qbig;render()},
+  setTime(arg){act('setTime',arg)},
   unsel(id){draft.unsel=id;render()},unban(){if(draft.unsel)act('unban',draft.unsel)},lowMode(m){draft.lowMode=m==='add'?'add':'remove';render()},addban(){const v=clip(draft.xban,24);if(!v)return toast('ジャンルを入力してください');act('addban',v)},revealBans(){act('revealBans')},nextRound(){act('nextRound')},pt(arg){act('pt',arg)},ptReset(){act('ptReset')}
 };
 
@@ -592,7 +642,34 @@ document.addEventListener('input',e=>{const t=e.target;if(t.id==='thick'){pad.si
 document.addEventListener('change',e=>{if(e.target.id==='colorpick')render()});
 function run(a,arg){if(busy||!A[a])return;busy=true;try{A[a](arg)}catch(e){console.error(e);toast('エラーが発生しました')}finally{setTimeout(()=>busy=false,200)}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&!b.disabled)run(b.dataset.act,b.dataset.arg)});
-document.addEventListener('keydown',e=>{const t=e.target;if(e.key==='Escape'&&pad.full){pad.full=false;render();return}if(e.key==='Enter'&&!e.isComposing&&t.dataset&&t.dataset.enter){e.preventDefault();run(t.dataset.enter)}});
+document.addEventListener('keydown',e=>{const t=e.target;if(e.key==='Escape'&&draft.qbig){draft.qbig=false;render();return}if(e.key==='Enter'&&!e.isComposing&&t.dataset&&t.dataset.enter){e.preventDefault();run(t.dataset.enter)}});
+
+/* ---------- winner celebration ---------- */
+function celebrate(){
+  try{const AC=window.AudioContext||window.webkitAudioContext;if(AC){const ac=new AC(),t0=ac.currentTime+0.05;
+    [[523.25,0,.18],[659.25,.18,.18],[783.99,.36,.18],[1046.5,.54,.7],[783.99,.54,.7],[659.25,.54,.7]].forEach(([f,s,d])=>{const o=ac.createOscillator(),gn=ac.createGain();o.type='triangle';o.frequency.value=f;
+      gn.gain.setValueAtTime(0,t0+s);gn.gain.linearRampToValueAtTime(.07,t0+s+.02);gn.gain.exponentialRampToValueAtTime(.0005,t0+s+d);o.connect(gn).connect(ac.destination);o.start(t0+s);o.stop(t0+s+d+.05)});
+    setTimeout(()=>{try{ac.close()}catch(e){}},2500)}}catch(e){}
+  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const c=document.createElement('canvas');c.className='confetti';document.body.appendChild(c);const x=c.getContext('2d');
+  const W=c.width=innerWidth,H=c.height=innerHeight,cols=['#cf2f47','#f4b400','#22306b','#ff8a9a','#2f6fe0','#ffffff'];
+  const ps=Array.from({length:180},()=>({x:W/2+(Math.random()-.5)*W*.3,y:H*.35,vx:(Math.random()-.5)*14,vy:-Math.random()*16-4,r:Math.random()*6+4,a:Math.random()*6,va:(Math.random()-.5)*.3,c:cols[Math.floor(Math.random()*cols.length)]}));
+  const t0=performance.now();
+  (function f(t){const e=t-t0;x.clearRect(0,0,W,H);for(const p of ps){p.vy+=.35;p.vx*=.99;p.x+=p.vx;p.y+=p.vy;p.a+=p.va;x.save();x.translate(p.x,p.y);x.rotate(p.a);x.globalAlpha=Math.max(0,1-e/4200);x.fillStyle=p.c;x.fillRect(-p.r/2,-p.r/4,p.r,p.r/2);x.restore()}
+    if(e<4200)requestAnimationFrame(f);else c.remove()})(t0);
+}
+A.celebrate=celebrate;
+
+/* ---------- timers ---------- */
+let autoKey='';
+setInterval(()=>{
+  for(const el of document.querySelectorAll('.timer[data-dl]')){const r=remain(+el.dataset.dl);el.textContent='残り '+mmss(r);el.classList.toggle('hot',r<=10)}
+  const g=G();if(!g||g.phase!=='play'||!g.deadline)return;const r=remain(g.deadline);if(r>0)return;
+  const key=curKey()+'/'+g.step;if(autoKey===key)return;
+  if(g.step==='answer'&&answerers(asker()).includes(me)){autoKey=key;const v=clip(draft.myans,80),img=pad.key===curKey()?exportPad():'';if(v||img){act('answer',{text:v,img});toast('時間切れ：書いた内容を送信しました')}}
+  else if(g.step==='ask'&&asker()===me){autoKey=key;if(draft.qdraw){draft.qprev=pad.key===curKey()?exportPad():'';draft.qdraw=false}
+    if(clip(draft.answer,80)){act('ask',{genre:clip(draft.genre,30),question:clip(draft.question,400),answer:clip(draft.answer,80),qimg:draft.qprev||''});toast('時間切れ：入力済みの内容で出題しました')}else toast('時間切れです（正解が未入力のため出題できません）')}
+},250);
 
 /* ---------- resume ---------- */
 function boot(){
