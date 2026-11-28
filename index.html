@@ -166,6 +166,8 @@ body{padding-bottom:52px}
 @keyframes crown{from{transform:translateY(-30px) scale(.4);opacity:0}to{transform:none;opacity:1}}
 @media(prefers-reduced-motion:reduce){.crown,.champ .winner{animation:none}}
 .confetti{position:fixed;inset:0;pointer-events:none;z-index:60}
+.plist .who{flex:1;min-width:0;display:grid;gap:4px}.plist .who .nm{flex:none}
+.plist .tags{display:flex;flex-wrap:wrap;gap:4px}
 </style>
 </head>
 <body>
@@ -180,7 +182,7 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}return null};
 const ss=(k,v)=>{try{if(v===undefined)return sessionStorage.getItem(k);if(v===null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,v)}catch(e){}return null};
-const VER='2026.11.28-5',MIN=3,MAX=6,PFX='iianbai-quiz-v1-';
+const VER='2026.11.28-6',MIN=3,MAX=6,PFX='iianbai-quiz-v1-';
 const rid=()=>Math.random().toString(36).slice(2,12);
 let me=ss('iam_pid');if(!me){me='p'+rid();ss('iam_pid',me)}
 let verWarn=false,code=null,role=null,peer=null,hostConn=null,st=null,busy=false,net='',retryT=null,slowT=null,slow=false;
@@ -265,7 +267,7 @@ function vHome(){
 function plist(withScore){
   const {sc}=scores();const ids=withScore?order().slice().sort((a,b)=>(sc[b]||0)-(sc[a]||0)):sortedPlayers();
   const g=G();
-  return `<ul class="plist">${ids.map(p=>`<li><span class="nm">${esc(pname(p))}</span>${p===me?'<span class="tag soft">あなた</span>':''}${p===g.host?'<span class="tag">ホスト</span>':''}${S.players[p]&&S.players[p].online===false?'<span class="tag soft">切断中</span>':''}${g.phase==='play'&&p===asker()?'<span class="tag ume">出題者</span>':''}${g.phase==='lobby'&&isHost()&&p!==me?`<button class="btn small" data-act="kick" data-arg="${esc(p)}" aria-label="${esc(pname(p))}を外す">外す</button>`:''}${withScore?`<span class="score">${sc[p]||0}</span>`:''}</li>`).join('')}</ul>`;
+  return `<ul class="plist">${ids.map(p=>`<li>${(()=>{const tg=(g.phase==='play'&&p===asker()?'<span class="tag ume">出題者</span>':'')+(p===g.host?'<span class="tag">ホスト</span>':'')+(p===me?'<span class="tag soft">あなた</span>':'')+(S.players[p]&&S.players[p].online===false?'<span class="tag soft">切断中</span>':'');return `<div class="who"><span class="nm">${esc(pname(p))}</span>${tg?`<span class="tags">${tg}</span>`:''}</div>`})()}${g.phase==='lobby'&&isHost()&&p!==me?`<button class="btn small" data-act="kick" data-arg="${esc(p)}" aria-label="${esc(pname(p))}を外す">外す</button>`:''}${withScore?`<span class="score">${sc[p]||0}</span>`:''}</li>`).join('')}</ul>`;
 }
 function banList(){
   const bs=activeBans();if(!bs.length)return '';
