@@ -41,9 +41,9 @@ input:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px soli
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row>input{flex:1 1 160px}
 .mute{color:var(--mute);font-size:14px}
 .or{text-align:center;color:var(--mute);margin:16px 0 4px;font-size:14px}
-.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center}
 @media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}.hero-pic{order:-1}}
-.hero p.lead{font-size:17px;margin:14px 0 20px;max-width:34em}
+.hero p.lead{font-size:17px;margin:16px 0 22px;max-width:32em}
 .codein{text-transform:uppercase;letter-spacing:.3em;font:700 22px "Zen Maru Gothic";max-width:180px}
 .meter{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px;margin-top:34px}
 .seg{position:relative;background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:12px 4px;text-align:center;display:grid;gap:2px}
@@ -122,12 +122,27 @@ body.lock{overflow:hidden}
 .answers .txt{font-size:18px;font-weight:700;overflow-wrap:anywhere}
 .sent{color:var(--ok);font-weight:700;font-size:14px;margin:10px 0 0}
 .credit{text-align:center;font-size:12px;color:var(--mute);padding:8px 16px 28px;margin:0}
+.intro h1{font-size:clamp(34px,5.4vw,54px)}
+.points{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.points li{position:relative;padding-left:24px;font-size:17px}
+.points li::before{content:"";position:absolute;left:0;top:.5em;width:12px;height:12px;border-radius:50%;background:var(--ume)}
+.nb{display:inline-block}
+.ptab th{font-size:13px;color:var(--mute);padding:14px 4px 4px;border:0}.ptab td{white-space:nowrap}
+.entry h2{margin-bottom:4px}.entry label:first-of-type{margin-top:14px}
+.btn.wide{width:100%;margin-top:14px}
+.or{display:flex;align-items:center;gap:12px;margin:22px 0 12px}.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.rules{margin-top:clamp(24px,4vw,44px)}
+.cols{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px)}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
+.cols h2{margin-bottom:12px}.cols h2.sub{margin-top:24px;font-size:20px}
+.ptab td{padding:8px 4px}.stepper{display:inline-flex;align-items:center;gap:8px}
+.pv{display:inline-block;min-width:2.2em;text-align:center;font:900 18px "Zen Maru Gothic"}
 </style>
 </head>
 <body>
 <header class="top"><span class="logo">いい塩梅クイズ</span><span id="hdr" class="row"></span></header>
 <main class="wrap" id="app"><p class="mute">読み込み中…</p></main>
-<p class="credit">this page is vibe coded thing my friend drafted</p>
+<p class="credit">this page is vibecoded thing my friend fr4nker drafted</p>
 <div class="toast" id="toast" role="status"></div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';document.head.appendChild(s)"></script>
 <script>
@@ -136,7 +151,7 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}return null};
 const ss=(k,v)=>{try{if(v===undefined)return sessionStorage.getItem(k);if(v===null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,v)}catch(e){}return null};
-const MIN=4,MAX=6,PFX='iianbai-quiz-v1-';
+const MIN=3,MAX=6,PFX='iianbai-quiz-v1-';
 const rid=()=>Math.random().toString(36).slice(2,12);
 let me=ss('iam_pid');if(!me){me='p'+rid();ss('iam_pid',me)}
 let code=null,role=null,peer=null,hostConn=null,st=null,busy=false,net='',retryT=null,slowT=null,slow=false;
@@ -146,8 +161,12 @@ const draft={name:ls('iam_name')||'',code:''};
 const app=$('#app');
 
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),4500)}
-const delta=c=>c===2?2:c===0?-2:0;
+function defaultPts(n){const m=Math.max(n-1,1),sw=m>=3?2:1,ask=[];for(let k=0;k<=m;k++)ask.push(k===0?-2:k===sw?2:0);return {ans:1,ask}}
+function effPts(g,n){if(!g||!g.pts||!g.ptsCustom)return defaultPts(n);const m=Math.max(n-1,1),a=(g.pts.ask||[]).slice(0,m+1);while(a.length<m+1)a.push(0);return {ans:g.pts.ans??1,ask:a}}
+const gamePts=g=>g&&g.pts&&g.phase!=='lobby'?g.pts:effPts(g,g&&g.order&&g.order.length?g.order.length:4);
 const sign=d=>(d>0?'+':'')+d;
+const curPts=()=>G().phase==='lobby'?effPts(G(),sortedPlayers().length):gamePts(G());
+const isSweet=(P,k)=>{const mx=Math.max(...P.ask);return mx>0&&P.ask[k]===mx};
 const norm=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[\s　・、。,.!！?？「」『』]/g,'').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
 const genCode=()=>Array.from({length:4},()=>'ACDEFGHJKLMNPQRTUVWXY'[Math.floor(Math.random()*21)]).join('');
 const clip=(v,n)=>String(v??'').trim().slice(0,n);
@@ -168,12 +187,11 @@ const isHost=()=>G().host===me;
 const canAct=p=>me===p||isHost();
 const sortedPlayers=()=>Object.entries(S.players).sort((a,b)=>(a[1].joined||0)-(b[1].joined||0)).map(e=>e[0]);
 function calcScores(X){
-  const g=X.game||{},ord=g.order||[],gen=g.gen||0,sc={},log=[];ord.forEach(p=>sc[p]=0);
+  const g=X.game||{},ord=g.order||[],gen=g.gen||0,sc={},log=[],P=gamePts(g);ord.forEach(p=>sc[p]=0);
   for(let n=0;n<ord.length*(g.rounds||1);n++){const t=X.turns['g'+gen+'_t'+n];if(!t||!t.done||t.skip)continue;
     const an=ord.filter(p=>p!==t.asker),c=an.filter(p=>t.results&&t.results[p]).length;
-    an.forEach(p=>{if(t.results&&t.results[p])sc[p]+=1});if(t.asker in sc)sc[t.asker]+=delta(c);log.push({n,asker:t.asker,c})}
-  const adj=g.adj||{};for(const p of ord)if(adj[p])sc[p]+=adj[p];
-  return {sc,log,adj};
+    an.forEach(p=>{if(t.results&&t.results[p])sc[p]+=P.ans});if(t.asker in sc)sc[t.asker]+=P.ask[c]||0;log.push({n,asker:t.asker,c,d:P.ask[c]||0})}
+  return {sc,log};
 }
 const scores=()=>calcScores(S);
 function lowestOf(X){const {sc}=calcScores(X),ids=Object.keys(sc);if(!ids.length)return [];const m=Math.min(...ids.map(p=>sc[p]));return ids.filter(p=>sc[p]===m)}
@@ -181,34 +199,34 @@ const activeBans=()=>(S.bans||[]).filter(b=>!b.off&&!b.hidden&&!b.pending&&b.g);
 
 /* ---------- views ---------- */
 function meter(n,c){
-  let h=`<div class="meter" style="--n:${n+1}">`;
-  for(let k=0;k<=n;k++){const d=delta(k);h+=`<div class="seg ${k===2?'sweet':''} ${d<0?'neg':''} ${d===0?'flat':''} ${k===c?'on':''}"><b>${k===n&&n>2?'全員':k+'人'}</b><span>${sign(d)}</span></div>`}
+  const P=curPts();let h=`<div class="meter" style="--n:${n+1}">`;
+  for(let k=0;k<=n;k++){const d=P.ask[k]||0;h+=`<div class="seg ${isSweet(P,k)?'sweet':''} ${d<0?'neg':''} ${d===0?'flat':''} ${k===c?'on':''}"><b>${k===n&&n>1?'全員':k+'人'}</b><span>${sign(d)}</span></div>`}
   return h+'</div><div class="meter-cap">正解者の数 → 出題者の得点</div>';
 }
 
 
 function vHome(){
-  return `<section class="hero"><div>
-  <h1>ちょうど2人が正解する問題を出そう</h1>
-  <p class="lead">4〜5人で交代しながら出題するオンラインクイズ。簡単すぎても難しすぎてもダメ。いい塩梅の難易度を狙えた出題者だけが+2点。登録・ログインは不要です。</p>
-  <div class="card"><label for="name">あなたの名前</label><input id="name" data-d maxlength="16" value="${esc(draft.name)}" autocomplete="nickname">
-  <div class="row" style="margin-top:14px"><button class="btn primary" data-act="create">部屋を作る</button></div>
-  <div class="or">または部屋コードで参加</div>
-  <div class="row"><input id="code" data-d data-enter="join" class="codein" maxlength="4" placeholder="ABCD" value="${esc(draft.code)}" aria-label="部屋コード"><button class="btn" data-act="join">参加する</button></div></div>
-  </div><div class="card"><h2>得点のルール</h2>
-  <p class="mute">回答者は正解すれば1点。出題者の得点は正解者の数で決まります（5人プレイで3人正解の場合も出題者は0点）。</p>
+  return `<section class="hero"><div class="intro">
+  <h1><span class="nb">ちょうど2人が</span><span class="nb">正解する</span><span class="nb">問題を出そう</span></h1>
+  <p class="lead">交代で出題するオンラインクイズ。簡単すぎても難しすぎてもダメ。いい塩梅の難易度を狙えた出題者に得点が入ります。</p>
+  <ul class="points"><li><b>3〜6人</b>で交代しながら出題</li><li>回答は<b>手描き</b>でも<b>文字</b>でも</li><li>登録・ログイン<b>不要</b></li></ul></div>
+  <div class="card entry"><h2>はじめる</h2><label for="name">あなたの名前</label><input id="name" data-d maxlength="16" value="${esc(draft.name)}" autocomplete="nickname">
+  <button class="btn primary wide" data-act="create">部屋を作る</button>
+  <div class="or"><span>または部屋コードで参加</span></div>
+  <div class="row"><input id="code" data-d data-enter="join" class="codein" maxlength="4" placeholder="ABCD" value="${esc(draft.code)}" aria-label="部屋コード"><button class="btn" data-act="join">参加する</button></div></div></section>
+  <section class="card rules"><div class="cols"><div><h2>得点（初期設定）</h2>
   <table><thead><tr><th>正解者の数</th><th class="n">正解した人</th><th class="n">出題者</th></tr></thead><tbody>
   <tr><td>全員</td><td class="n">+1</td><td class="n">0</td></tr><tr><td><b>ちょうど2人</b></td><td class="n">+1</td><td class="n pos">+2</td></tr>
   <tr><td>1人</td><td class="n">+1</td><td class="n">0</td></tr><tr><td>0人</td><td class="n">—</td><td class="n neg">−2</td></tr></tbody></table>
-  <p class="mute" style="margin-top:14px">回答はホワイトボードに手描き、または文字で。</p></div></section>
-  <section style="margin-top:28px" class="grid"><div class="card"><h2>ジャンルBAN</h2><p>開始前に、1人1つずつ出題禁止ジャンルを決めます。全員が決めるまで中身は伏せられます。1周ごとに全員が1つずつ追加し、最下位の人は1つ解除できます（4人なら4→7→10種類）。</p><p class="mute">1人だけ知らないジャンルで簡単な問題を出し合う「点稼ぎ」を防ぐための仕組みです。</p>
-  </div><div class="card"><h2>ご注意</h2><p class="mute">部屋を作った人のブラウザがゲームを管理します。部屋を作った人はゲーム中このページを閉じないでください。</p></div></section>`;
+  <p class="mute">4人プレイの場合。得点はホストがゲーム開始前に自由に変更できます。</p></div>
+  <div><h2>ジャンルBAN</h2><p>開始前に1人1つずつ出題禁止ジャンルを決めます。全員が決めるまで中身は伏せられます。1周ごとに全員が1つずつ追加し、最下位の人は1つ解除できます（4人なら4→7→10種類）。</p>
+  <h2 class="sub">ご注意</h2><p class="mute">部屋を作った人のブラウザがゲームを管理します。部屋を作った人はゲーム中このページを閉じないでください。</p></div></div></section>`;
 }
 
 function plist(withScore){
-  const {sc,adj}=scores();const ids=withScore?order().slice().sort((a,b)=>(sc[b]||0)-(sc[a]||0)):sortedPlayers();
+  const {sc}=scores();const ids=withScore?order().slice().sort((a,b)=>(sc[b]||0)-(sc[a]||0)):sortedPlayers();
   const g=G();
-  return `<ul class="plist">${ids.map(p=>`<li><span class="nm">${esc(pname(p))}</span>${p===me?'<span class="tag soft">あなた</span>':''}${p===g.host?'<span class="tag">ホスト</span>':''}${S.players[p]&&S.players[p].online===false?'<span class="tag soft">切断中</span>':''}${g.phase==='play'&&p===asker()?'<span class="tag ume">出題者</span>':''}${g.phase==='lobby'&&isHost()&&p!==me?`<button class="btn small" data-act="kick" data-arg="${esc(p)}" aria-label="${esc(pname(p))}を外す">外す</button>`:''}${withScore&&adj[p]?`<span class="adjv">調整${sign(adj[p])}</span>`:''}${withScore&&isHost()?`<button class="adj" data-act="adj" data-arg="${esc(p)}|-1" aria-label="${esc(pname(p))}を1点減らす">−</button>`:''}${withScore?`<span class="score">${sc[p]||0}</span>`:''}${withScore&&isHost()?`<button class="adj" data-act="adj" data-arg="${esc(p)}|1" aria-label="${esc(pname(p))}を1点増やす">＋</button>`:''}</li>`).join('')}</ul>`;
+  return `<ul class="plist">${ids.map(p=>`<li><span class="nm">${esc(pname(p))}</span>${p===me?'<span class="tag soft">あなた</span>':''}${p===g.host?'<span class="tag">ホスト</span>':''}${S.players[p]&&S.players[p].online===false?'<span class="tag soft">切断中</span>':''}${g.phase==='play'&&p===asker()?'<span class="tag ume">出題者</span>':''}${g.phase==='lobby'&&isHost()&&p!==me?`<button class="btn small" data-act="kick" data-arg="${esc(p)}" aria-label="${esc(pname(p))}を外す">外す</button>`:''}${withScore?`<span class="score">${sc[p]||0}</span>`:''}</li>`).join('')}</ul>`;
 }
 function banList(){
   const bs=activeBans();if(!bs.length)return '';
@@ -222,15 +240,25 @@ function banProgress(ids){
   const r=G().br||0,has=p=>(S.bans||[]).some(b=>b.by===p&&b.r===r),done=ids.filter(has).length;
   return {done,all:done===ids.length,html:`<ul class="plist">${ids.map(p=>`<li><span class="nm">${esc(pname(p))}</span><span class="tag ${has(p)?'ume':'soft'}">${has(p)?'決定済み':'考え中'}</span></li>`).join('')}</ul>`};
 }
+function ptsCard(){
+  const n=Math.max(sortedPlayers().length,2),P=curPts(),m=P.ask.length-1,host=isHost();
+  const pv=v=>`<b class="pv ${v>0?'pos':v<0?'neg':''}">${sign(v)}</b>`;
+  const ctl=(key,v,lab)=>host?`<span class="stepper"><button class="adj" data-act="pt" data-arg="${key}|-1" aria-label="${lab}を1減らす">−</button>${pv(v)}<button class="adj" data-act="pt" data-arg="${key}|1" aria-label="${lab}を1増やす">＋</button></span>`:pv(v);
+  return `<div class="card"><h3>得点設定</h3><p class="mute">${n}人プレイ（回答者${m}人）の場合。${host?'開始前ならいつでも変更できます。':'ホストが設定します。'}</p>
+  <table class="ptab"><tbody><tr><th colspan="2">回答者の得点</th></tr><tr><td>正解したとき</td><td class="n">${ctl('ans',P.ans,'正解した回答者の得点')}</td></tr>
+  <tr><th colspan="2">出題者の得点</th></tr>
+  ${P.ask.map((v,k)=>`<tr><td>${k===m&&m>1?`全員正解（${k}人）`:`正解${k}人`}</td><td class="n">${ctl('k'+k,v,`正解者${k}人のときの出題者の得点`)}</td></tr>`).join('')}</tbody></table>
+  ${host&&G().ptsCustom?'<div class="row" style="margin-top:12px"><button class="btn small" data-act="ptReset">初期設定に戻す</button></div>':''}</div>`;
+}
 function vLobby(){
   const n=sortedPlayers().length,g=G();
   return `<div class="grid"><div class="stage"><div class="card"><p class="mute">部屋コード</p><div class="bigcode">${esc(code)}</div>
   <p>招待リンクを送るか、このページのURLと部屋コードを友達に伝えてください。</p><div class="row"><button class="btn small primary" data-act="copyLink">招待リンクをコピー</button><button class="btn small" data-act="copy">コードをコピー</button></div></div>
-  <div class="card"><h2>参加者 ${n}人</h2><p class="mute">${MIN}〜${MAX}人で遊べます（おすすめは4〜5人）。</p>${plist(false)}</div>
+  <div class="card"><h2>参加者 ${n}人</h2><p class="mute">${MIN}〜${MAX}人で遊べます。</p>${plist(false)}</div>
   ${isHost()?`<div class="card"><h3>周回数（1人あたりの出題回数）</h3><div class="row" style="margin-top:10px">${[1,2,3,4,5].map(r=>`<button class="btn small ${g.rounds===r?'primary':''}" data-act="rounds" data-arg="${r}">${r}回</button>`).join('')}</div>
   <p class="mute">全${n*(g.rounds||1)}問。1周ごとに全員がBANを1つ追加し、最下位の人が1つ解除できます。</p><div class="row"><button class="btn primary" data-act="toBan" ${n<MIN||n>MAX?'disabled':''}>BANジャンル決めへ進む</button>${n<MIN?`<span class="mute">あと${MIN-n}人必要です</span>`:''}${n>MAX?`<span class="mute">${MAX}人までです</span>`:''}</div></div>`
   :`<div class="note">ホストの開始を待っています…（${g.rounds||1}周）</div>`}</div>
-  <aside class="side"><div class="card"><h3>あそびかた</h3><p class="mute">出題者は交代制。正解者がちょうど2人になる問題を出せれば+2点、誰も正解しないと−2点です。</p>${meter(Math.max(n-1,3),null)}</div></aside></div>`;
+  <aside class="side">${ptsCard()}</aside></div>`;
 }
 
 function vBan(){
@@ -284,10 +312,10 @@ function vPlay(){
     const res=(t&&t.results)||{},c=ans.filter(p=>res[p]).length,judging=g.step==='judge',can=judging&&canAct(a);
     const rows=ans.map(p=>{const v=!!res[p],x=ca[p],img=x&&typeof x.img==='string'&&/^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(x.img)?x.img:'',txt=x&&x.text?x.text:(img?'':'（未回答）');
       return `<div class="ans ${v?'ok':''}"><div class="ansh"><span class="mark" style="color:${v?'var(--ume)':'var(--ai)'}">${v?'○':'×'}</span><span class="who">${esc(pname(p))}</span>${can?`<span class="judge"><button class="btn small ${v?'sel':''}" data-act="mark" data-arg="${esc(p)}|1" aria-label="${esc(pname(p))}を正解にする">○</button><button class="btn small ${v?'':'selx'}" data-act="mark" data-arg="${esc(p)}|0" aria-label="${esc(pname(p))}を不正解にする">×</button></span>`:''}</div>${img?`<img class="drawn" src="${img}" alt="${esc(pname(p))}の手描き回答">`:''}${txt?`<div class="txt">${esc(txt)}</div>`:''}</div>`}).join('');
-    const d=delta(c),nextOk=!judging&&canAct(a);
+    const P=curPts(),d=P.ask[c]||0,nextOk=!judging&&canAct(a);
     body=qcard+`<div class="card"><div class="turnhd"><h3>正解: ${esc(t&&t.answer||'—')}</h3><span class="mute">${judging?'判定中…':'結果'}</span></div><div class="answers">${rows}</div>
     ${judging?`<p class="mute">文字の回答が正解と完全に一致したものは自動で○になっています。絵や表記ゆれは出題者が判定してください。</p>`:''}</div>
-    <div class="card"><h3>${judging?'このままだと':'結果'}: 正解者${c}人 → ${esc(pname(a))}さん <span class="${d>0?'pos':d<0?'neg':''}">${sign(d)}点</span>${c===2&&!judging?' いい塩梅！':''}</h3>${meter(ans.length,c)}
+    <div class="card"><h3>${judging?'このままだと':'結果'}: 正解者${c}人 → ${esc(pname(a))}さん <span class="${d>0?'pos':d<0?'neg':''}">${sign(d)}点</span>${isSweet(P,c)&&!judging?' いい塩梅！':''}</h3>${meter(ans.length,c)}
     <div class="row" style="margin-top:20px">${can?'<button class="btn primary" data-act="confirm">判定を確定する</button>':''}${nextOk?`<button class="btn primary" data-act="next">${n+1>=total()?'最終結果へ':'次の問題へ'}</button>`:''}${!can&&!nextOk?`<span class="mute">${esc(pname(a))}さんの操作を待っています</span>`:''}</div></div>`;
   }
   const note=inGame?'':'<div class="note">観戦中です（ゲーム開始後の参加はできません）。</div>';
@@ -298,12 +326,11 @@ function vPlay(){
 
 function vEnd(){
   const {sc,log}=scores(),ids=order().slice().sort((a,b)=>sc[b]-sc[a]),top=sc[ids[0]],win=ids.filter(p=>sc[p]===top);
-  const hits={};log.forEach(l=>{if(l.c===2)hits[l.asker]=(hits[l.asker]||0)+1});
+  const hits={},PP=curPts();log.forEach(l=>{if(isSweet(PP,l.c))hits[l.asker]=(hits[l.asker]||0)+1});
   return `<div class="grid one"><div class="stage"><div class="card"><p class="mute">優勝</p><div class="winner">${win.map(p=>esc(pname(p))).join('・')}</div><p>${top}点</p></div>
   <div class="card"><h2>最終結果</h2><table><thead><tr><th>順位</th><th>名前</th><th class="n">いい塩梅出題</th><th class="n">得点</th></tr></thead><tbody>
   ${ids.map(p=>`<tr><td>${ids.findIndex(q=>sc[q]===sc[p])+1}位</td><td>${esc(pname(p))}</td><td class="n">${hits[p]||0}回</td><td class="n"><b>${sc[p]}</b></td></tr>`).join('')}</tbody></table>
-  ${isHost()?'<div class="row" style="margin-top:18px"><button class="btn primary" data-act="again">同じメンバーでもう一度</button></div>':'<p class="mute">ホストが次のゲームを始めるまでお待ちください。</p>'}</div>
-  ${isHost()?`<div class="card"><details><summary>点数を調整する（ホストのみ）</summary>${plist(true)}</details></div>`:''}</div>
+  ${isHost()?'<div class="row" style="margin-top:18px"><button class="btn primary" data-act="again">同じメンバーでもう一度</button></div>':'<p class="mute">ホストが次のゲームを始めるまでお待ちください。</p>'}</div></div>
   </div>`;
 }
 
@@ -419,7 +446,7 @@ const R={
   rounds(pid,d){if(pid!==st.game.host||st.game.phase!=='lobby')return 'ホストのみ変更できます';st.game.rounds=[1,2,3,4,5].includes(+d)?+d:1},
   kick(pid,d){if(pid!==st.game.host||st.game.phase!=='lobby'||d===pid)return 'できません';delete st.players[d];for(const [c,p] of conns)if(p===d){try{c.send({t:'kicked'})}catch(e){}setTimeout(()=>c.close(),300)}},
   leave(pid){if(st.game.phase==='lobby'&&pid!==st.game.host)delete st.players[pid]},
-  toBan(pid){const n=Object.keys(st.players).length;if(pid!==st.game.host||st.game.phase!=='lobby')return 'できません';if(n<MIN||n>MAX)return `${MIN}〜${MAX}人で始められます`;st.game.phase='ban'},
+  toBan(pid){const n=Object.keys(st.players).length;if(pid!==st.game.host||st.game.phase!=='lobby')return 'できません';if(n<MIN||n>MAX)return `${MIN}〜${MAX}人で始められます`;st.game.pts=effPts(st.game,n);st.game.ptsCustom=true;st.game.phase='ban'},
   ban(pid,d){const g=st.game,ok=(g.phase==='ban'&&st.players[pid])||(g.phase==='rban'&&g.step==='add'&&g.order.includes(pid));if(!ok)return 'いまはBANを決められません';
     const v=clip(d,24);if(!v)return 'ジャンルを入力してください';const ex=st.bans.find(b=>b.by===pid&&b.r===g.br);if(ex)ex.g=v;else st.bans.push({id:'b'+(++st.banSeq),g:v,by:pid,r:g.br})},
   start(pid){if(pid!==st.game.host||st.game.phase!=='ban')return 'できません';const ids=Object.keys(st.players);if(!ids.every(p=>st.bans.some(b=>b.by===p&&b.r===st.game.br)))return '全員のBANが決まっていません';
@@ -441,9 +468,11 @@ const R={
     if(pid!==g.host&&!lowestOf(st).includes(pid))return '最下位の人だけが解除できます';const b=st.bans.find(x=>x.id===d&&!x.off);if(!b)return 'そのジャンルは見つかりません';
     Object.assign(b,{off:true,offBy:pid,offR:g.br});g.unbanned=true},
   nextRound(pid){const g=st.game;if(pid!==g.host||g.phase!=='rban'||g.step!=='remove')return 'できません';g.phase='play';g.step='ask'},
-  adj(pid,d){const g=st.game;if(pid!==g.host||!['play','rban','end'].includes(g.phase))return 'ホストのみ調整できます';const [p,v]=String(d).split('|');const x=+v;if(!g.order.includes(p)||(x!==1&&x!==-1))return 'できません';g.adj=g.adj||{};g.adj[p]=(g.adj[p]||0)+x},
-  again(pid){if(pid!==st.game.host||st.game.phase!=='end')return 'できません';Object.assign(st.game,{phase:'ban',gen:st.game.gen+1,turn:0,step:'ask',order:[],br:0,adj:{},unbanned:false});st.answers={};st.bans=[];
-    for(const id of Object.keys(st.players))if(!st.game.order.includes(id)&&st.players[id].online===false)delete st.players[id]}
+  pt(pid,d){const g=st.game;if(pid!==g.host||g.phase!=='lobby')return 'ゲーム開始前にホストだけが変更できます';const n=Object.keys(st.players).length,P=effPts(g,n),[key,v]=String(d).split('|'),x=+v;if(x!==1&&x!==-1)return 'できません';
+    if(key==='ans')P.ans=Math.max(0,Math.min(5,P.ans+x));else{const k=+String(key).slice(1);if(!(k>=0&&k<P.ask.length))return 'できません';P.ask[k]=Math.max(-5,Math.min(5,P.ask[k]+x))}g.pts=P;g.ptsCustom=true},
+  ptReset(pid){const g=st.game;if(pid!==g.host||g.phase!=='lobby')return 'できません';g.pts=null;g.ptsCustom=false},
+  again(pid){if(pid!==st.game.host||st.game.phase!=='end')return 'できません';Object.assign(st.game,{phase:'ban',gen:st.game.gen+1,turn:0,step:'ask',order:[],br:0,unbanned:false});st.answers={};st.bans=[];
+    for(const id of Object.keys(st.players))if(st.players[id].online===false)delete st.players[id];st.game.pts=effPts(st.game,Object.keys(st.players).length)}
 };
 function hostMsg(conn,m){
   if(!m||typeof m!=='object')return;
@@ -459,7 +488,7 @@ function startHost(c,name,saved,tries=0){
   code=c;role='host';net='connecting';if(!tries)watchSlow();render();
   peer=new Peer(PFX+c);
   peer.on('open',()=>{net='ok';ss('iam_room',c);ss('iam_role','host');setHash(c);
-    st=saved||{game:{host:me,phase:'lobby',rounds:1,gen:0,turn:0,step:'ask',order:[],br:0,adj:{}},players:{[me]:{name,joined:Date.now(),online:true}},turns:{},answers:{},bans:[],banSeq:0};
+    st=saved||{game:{host:me,phase:'lobby',rounds:1,gen:0,turn:0,step:'ask',order:[],br:0,pts:null,ptsCustom:false},players:{[me]:{name,joined:Date.now(),online:true}},turns:{},answers:{},bans:[],banSeq:0};
     st.bans=st.bans||[];st.banSeq=st.banSeq||0;st.game.br=st.game.br||0;
     st.players[me]&&(st.players[me].online=true);for(const p of Object.keys(st.players))if(p!==me)st.players[p].online=false;commit()});
   peer.on('connection',conn=>{conn.on('data',m=>hostMsg(conn,m));conn.on('close',()=>{const pid=conns.get(conn);conns.delete(conn);
@@ -531,7 +560,7 @@ const A={
   redo(){if(!pad.redo.length)return;pad.undo.push(cx.getImageData(0,0,cv.width,cv.height));cx.putImageData(pad.redo.pop(),0,0);pad.dirty=true;render()},
   clearPad(){if(!cv)return;snap();blank();pad.dirty=false;render()},
   full(){pad.full=!pad.full;render();if(pad.full)try{scrollTo(0,0)}catch(e){}},
-  unsel(id){draft.unsel=id;render()},unban(){if(draft.unsel)act('unban',draft.unsel)},revealBans(){act('revealBans')},nextRound(){act('nextRound')},adj(arg){act('adj',arg)}
+  unsel(id){draft.unsel=id;render()},unban(){if(draft.unsel)act('unban',draft.unsel)},revealBans(){act('revealBans')},nextRound(){act('nextRound')},pt(arg){act('pt',arg)},ptReset(){act('ptReset')}
 };
 
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='thick'){pad.size=Math.max(1,Math.min(60,+t.value||8));paintDot();return}if(t.id==='colorpick'&&HEX.test(t.value)){pad.color=t.value;if(pad.tool==='eraser')pad.tool='pen';paintDot();return}if(t.dataset&&'d' in t.dataset){draft[t.id]=t.id==='code'?t.value.toUpperCase():t.value;if(t.id==='code')t.value=draft.code}});
