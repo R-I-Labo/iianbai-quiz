@@ -99,10 +99,11 @@ details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;alig
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}return null};
+const ss=(k,v)=>{try{if(v===undefined)return sessionStorage.getItem(k);if(v===null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,v)}catch(e){}return null};
 const MIN=4,MAX=6,PFX='iianbai-quiz-v1-';
 const rid=()=>Math.random().toString(36).slice(2,12);
-let me=ls('iam_pid');if(!me){me='p'+rid();ls('iam_pid',me)}
-let code=null,role=null,peer=null,hostConn=null,st=null,busy=false,net='',retryT=null;
+let me=ss('iam_pid');if(!me){me='p'+rid();ss('iam_pid',me)}
+let code=null,role=null,peer=null,hostConn=null,st=null,busy=false,net='',retryT=null,slowT=null,slow=false;
 const conns=new Map();
 const S={game:null,players:{},turns:{},answers:{}};
 const draft={name:ls('iam_name')||'',code:''};
@@ -247,12 +248,13 @@ function vEnd(){
 function view(){
   const banner=net==='lost'?'<div class="note">ホストとの接続が切れました。再接続しています…</div>':net==='neterr'?'<div class="note">接続サーバーにつながりません。通信環境を確認してください。</div>':'';
   if(!S.game){
-    if(net==='connecting')return `<div class="card"><h2>接続中…</h2><p class="mute">部屋 ${esc(code||'')} に接続しています。</p><button class="btn" data-act="leave">やめる</button></div>`;
+    if(net==='connecting'||net==='lost')return `<div class="card"><h2>接続中…</h2><p class="mute">部屋 ${esc(code||'')} に接続しています。</p>${slow?`<div class="note" style="margin:12px 0">時間がかかっています。${role==='host'?'前回の部屋の情報がサーバーに残っている場合、解放まで最大1分ほどかかります。':'ホストが部屋を開いたままか、部屋コードが正しいか確認してください。学校・会社などのネットワークでは接続できないことがあります。'}</div>`:''}<button class="btn" data-act="leave">やめる</button></div>`;
     return banner+vHome();
   }
   const p=G().phase;
   return banner+(p==='lobby'?vLobby():p==='ban'?vBan():p==='play'?vPlay():vEnd());
 }
+function watchSlow(){clearTimeout(slowT);slow=false;slowT=setTimeout(()=>{if(net!=='ok'){slow=true;render()}},10000)}
 function render(){
   const a=document.activeElement,aid=a&&a.id,s1=a&&a.selectionStart,s2=a&&a.selectionEnd;
   app.innerHTML=view();
@@ -271,7 +273,7 @@ function viewFor(pid){
   return JSON.parse(JSON.stringify({game:g,players,turns,answers}));
 }
 function commit(){
-  ls('iam_hstate_'+code,JSON.stringify(st));
+  ss('iam_hstate_'+code,JSON.stringify(st));
   for(const [c,pid] of conns)if(c.open)try{c.send({t:'state',s:viewFor(pid)})}catch(e){}
   apply(viewFor(me));
 }
@@ -309,16 +311,16 @@ function hostMsg(conn,m){
 }
 function startHost(c,name,saved,tries=0){
   if(!window.Peer)return toast('通信ライブラリを読み込み中です。少し待ってから押してください。');
-  code=c;role='host';net='connecting';render();
+  code=c;role='host';net='connecting';if(!tries)watchSlow();render();
   peer=new Peer(PFX+c);
-  peer.on('open',()=>{net='ok';ls('iam_room',c);ls('iam_role','host');setHash(c);
+  peer.on('open',()=>{net='ok';ss('iam_room',c);ss('iam_role','host');setHash(c);
     st=saved||{game:{host:me,phase:'lobby',rounds:1,gen:0,turn:0,step:'ask',order:[]},players:{[me]:{name,ban:'',joined:Date.now(),online:true}},turns:{},answers:{}};
     st.players[me]&&(st.players[me].online=true);for(const p of Object.keys(st.players))if(p!==me)st.players[p].online=false;commit()});
   peer.on('connection',conn=>{conn.on('data',m=>hostMsg(conn,m));conn.on('close',()=>{const pid=conns.get(conn);conns.delete(conn);
     if(pid&&st&&st.players[pid]&&![...conns.values()].includes(pid)){st.players[pid].online=false;commit()}})});
   peer.on('disconnected',()=>{if(role==='host')setTimeout(()=>{try{peer.reconnect()}catch(e){}},1500)});
   peer.on('error',e=>{
-    if(e.type==='unavailable-id'){peer.destroy();if(saved&&tries<8){setTimeout(()=>startHost(c,name,saved,tries+1),4000)}else if(saved){toast('部屋を再開できませんでした');stop()}else startHost(genCode(),name)}
+    if(e.type==='unavailable-id'){peer.destroy();if(saved&&tries<20){setTimeout(()=>startHost(c,name,saved,tries+1),4000)}else if(saved){toast('部屋を再開できませんでした');stop()}else startHost(genCode(),name)}
     else if(['network','server-error','socket-error','socket-closed'].includes(e.type)){net='neterr';render()}
     else if(e.type!=='peer-unavailable')toast('通信エラー: '+e.type)});
 }
@@ -331,7 +333,7 @@ function apply(s){
 }
 function startClient(c,name){
   if(!window.Peer)return toast('通信ライブラリを読み込み中です。少し待ってから押してください。');
-  code=c;role='client';net='connecting';render();
+  code=c;role='client';net='connecting';watchSlow();render();
   peer=new Peer();
   peer.on('open',()=>connectHost(c,name));
   peer.on('disconnected',()=>{if(role==='client')setTimeout(()=>{try{peer.reconnect()}catch(e){}},1500)});
@@ -342,15 +344,15 @@ function startClient(c,name){
 }
 function retry(c,name,ms){clearTimeout(retryT);retryT=setTimeout(()=>{if(role==='client'&&net!=='ok')connectHost(c,name)},ms)}
 function connectHost(c,name){
-  const conn=peer.connect(PFX+c,{reliable:true});hostConn=conn;
-  conn.on('open',()=>{net='ok';conn.send({t:'hello',pid:me,name});ls('iam_room',c);ls('iam_role','client');setHash(c);render()});
+  const conn=peer.connect(PFX+c,{reliable:true});hostConn=conn;setTimeout(()=>{if(role==='client'&&hostConn===conn&&!conn.open){try{conn.close()}catch(e){}retry(c,name,500)}},12000);
+  conn.on('open',()=>{net='ok';conn.send({t:'hello',pid:me,name});ss('iam_room',c);ss('iam_role','client');setHash(c);render()});
   conn.on('data',m=>{if(!m||typeof m!=='object')return;if(m.t==='state')apply(m.s);else if(m.t==='err')toast(String(m.m||''));else if(m.t==='kicked'){toast('ホストにより部屋から外されました');stop()}});
   conn.on('close',()=>{if(role!=='client'||conn!==hostConn)return;net='lost';render();retry(c,name,3000)});
 }
 function stop(){
   clearTimeout(retryT);role=null;const p=peer;peer=null;hostConn=null;conns.clear();
   try{p&&p.destroy()}catch(e){}
-  code=null;st=null;net='';Object.assign(S,{game:null,players:{},turns:{},answers:{}});ls('iam_room',null);ls('iam_role',null);setHash('');render();
+  code=null;st=null;net='';Object.assign(S,{game:null,players:{},turns:{},answers:{}});ss('iam_room',null);ss('iam_role',null);setHash('');render();
 }
 function act(a,d){
   if(role==='host'){const e=R[a](me,d);if(e)toast(e);else commit()}
@@ -364,7 +366,7 @@ const A={
   create(){const n=needName();if(n)startHost(genCode(),n)},
   join(){const c=clip(draft.code,4).toUpperCase();if(!/^[A-Z0-9]{4}$/.test(c))return toast('4文字の部屋コードを入力してください');const n=needName();if(n)startClient(c,n)},
   leave(){if(role==='host'&&S.game&&S.game.phase!=='lobby'&&draft.leaveOk!==1){draft.leaveOk=1;return toast('部屋を閉じると全員のゲームが終了します。よければもう一度押してください。')}
-    delete draft.leaveOk;if(role==='host')ls('iam_hstate_'+code,null);else if(hostConn&&hostConn.open)try{hostConn.send({t:'act',a:'leave'})}catch(e){}
+    delete draft.leaveOk;if(role==='host')ss('iam_hstate_'+code,null);else if(hostConn&&hostConn.open)try{hostConn.send({t:'act',a:'leave'})}catch(e){}
     setTimeout(stop,150)},
   async copy(){try{await navigator.clipboard.writeText(code);toast('コピーしました: '+code)}catch(e){toast('コピーできませんでした。コード: '+code)}},
   async copyLink(){const u=inviteURL();try{await navigator.clipboard.writeText(u);toast('招待リンクをコピーしました')}catch(e){toast('コピーできませんでした: '+u)}},
@@ -386,10 +388,10 @@ document.addEventListener('keydown',e=>{const t=e.target;if(e.key==='Enter'&&!e.
 
 /* ---------- resume ---------- */
 function boot(){
-  const h=(location.hash||'').slice(1).toUpperCase(),hc=/^[A-Z0-9]{4}$/.test(h)?h:null,room=ls('iam_room'),r=ls('iam_role'),name=ls('iam_name');
+  const h=(location.hash||'').slice(1).toUpperCase(),hc=/^[A-Z0-9]{4}$/.test(h)?h:null,room=ss('iam_room'),r=ss('iam_role'),name=ls('iam_name');
   if(hc)draft.code=hc;
   if(room&&(!hc||hc===room)&&name){
-    if(r==='host'){let saved=null;try{saved=JSON.parse(ls('iam_hstate_'+room)||'null')}catch(e){}if(saved&&saved.game&&saved.game.host===me)return startHost(room,name,saved)}
+    if(r==='host'){let saved=null;try{saved=JSON.parse(ss('iam_hstate_'+room)||'null')}catch(e){}if(saved&&saved.game&&saved.game.host===me)return startHost(room,name,saved)}
     if(r==='client')return startClient(room,name);
   }
   render();
