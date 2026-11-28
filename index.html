@@ -168,6 +168,7 @@ body{padding-bottom:52px}
 .confetti{position:fixed;inset:0;pointer-events:none;z-index:60}
 .plist .who{flex:1;min-width:0;display:grid;gap:4px}.plist .who .nm{flex:none}
 .plist .tags{display:flex;flex-wrap:wrap;gap:4px}
+.aimg{display:block;width:100%;max-width:360px;aspect-ratio:8/5;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:10px;margin-top:8px}
 </style>
 </head>
 <body>
@@ -182,7 +183,7 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}return null};
 const ss=(k,v)=>{try{if(v===undefined)return sessionStorage.getItem(k);if(v===null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,v)}catch(e){}return null};
-const VER='2026.11.28-6',MIN=3,MAX=6,PFX='iianbai-quiz-v1-';
+const VER='2026.11.28-7',MIN=3,MAX=6,PFX='iianbai-quiz-v1-';
 const rid=()=>Math.random().toString(36).slice(2,12);
 let me=ss('iam_pid');if(!me){me='p'+rid();ss('iam_pid',me)}
 let verWarn=false,code=null,role=null,peer=null,hostConn=null,st=null,busy=false,net='',retryT=null,slowT=null,slow=false;
@@ -344,15 +345,17 @@ function vPlay(){
       body=`<div class="card">${hd}${g.note&&g.noteTurn===n?`<p class="note">${esc(g.note)}</p>`:''}<p>回答者${ans.length}人のうち、${sweetText(curPts())}が正解しそうな問題を考えてください。</p>
       <label for="genre">ジャンル</label><input id="genre" data-d maxlength="30" value="${esc(draft.genre||'')}" placeholder="例: 世界の首都">
       <label for="question">問題文</label><textarea id="question" data-d maxlength="400" placeholder="通話で口頭出題する場合は空欄でもOK">${esc(draft.question||'')}</textarea>
-      <div class="row" style="margin-top:10px">${draft.qprev?`<img class="qprev" src="${draft.qprev}" alt="出題用の絵">`:''}<button class="btn small" data-act="qdraw">${draft.qprev?'絵を描き直す':'絵を描いて出題する（任意）'}</button>${draft.qprev?'<button class="btn small" data-act="qdrop">絵を外す</button>':''}</div>
-      <label for="answer">正解（回答者には判定まで表示されません）</label><input id="answer" data-d maxlength="80" value="${esc(draft.answer||'')}">
-      <div class="row" style="margin-top:16px"><button class="btn primary" data-act="ask">出題する</button></div></div>${draft.qdraw?padUI(null,null,'','ask'):''}`;
+      <div class="row" style="margin-top:10px">${draft.qprev?`<img class="qprev" src="${draft.qprev}" alt="出題用の絵">`:''}<button class="btn small" data-act="qdraw" data-arg="q">${draft.qprev?'絵を描き直す':'絵を描いて出題する（任意）'}</button>${draft.qprev?'<button class="btn small" data-act="qdrop" data-arg="q">絵を外す</button>':''}</div>
+      <label for="answer">正解（回答者には判定まで表示されません）</label><input id="answer" data-d maxlength="80" value="${esc(draft.answer||'')}" placeholder="絵で描く場合は空欄でもOK">
+      <div class="row" style="margin-top:10px">${draft.aprev?`<img class="qprev" src="${draft.aprev}" alt="正解の絵">`:''}<button class="btn small" data-act="qdraw" data-arg="a">${draft.aprev?'正解の絵を描き直す':'正解を絵で描く（任意）'}</button>${draft.aprev?'<button class="btn small" data-act="qdrop" data-arg="a">正解の絵を外す</button>':''}</div>
+      <p class="mute">文字の正解は、回答と完全に一致すれば自動で○になります。</p>
+      <div class="row" style="margin-top:16px"><button class="btn primary" data-act="ask">出題する</button></div></div>${draft.qdraw?padUI(null,null,'','ask'+draft.qdraw):''}`;
     }else body=`<div class="card">${hd}${g.note&&g.noteTurn===n?`<p class="note">${esc(g.note)}</p>`:''}<p class="q">${esc(pname(a))}さんが問題を考えています…</p>${proxy?`<details style="margin-top:14px"><summary>ホスト用: 出題者が操作できない場合</summary><button class="btn small" data-act="skip">この出題をスキップ</button></details>`:''}</div>`;
   }else if(g.step==='answer'){
     let mine='';
     if(ans.includes(me)){const my=ca[me];
       mine=`<div class="card">${padUI(t,my,doneList(ans,ca))}</div>`}
-    const ctrl=canAct(a)?`<div class="card">${a===me&&t?`<div class="secret" style="margin-top:0"><span class="mute">正解（あなたにだけ表示）</span><br><b>${esc(t.answer||'（未入力）')}</b></div>`:''}
+    const ctrl=canAct(a)?`<div class="card">${a===me&&t?`<div class="secret" style="margin-top:0"><span class="mute">正解（あなたにだけ表示）</span><br><b>${esc(t.answer||(okImg(t.aimg)?'':'（未入力）'))}</b>${okImg(t.aimg)?`<img class="aimg" src="${t.aimg}" alt="正解の絵">`:''}</div>`:''}
       ${doneList(ans,ca)}<p class="mute">全員が書き終わると自動で判定に進みます。</p>
       <div class="row"><button class="btn" data-act="close">待たずに締め切る</button>${proxy?'<span class="mute">ホストとして代理操作できます</span>':''}</div></div>`:doneList(ans,ca);
     body=qcard+mine+ctrl;
@@ -361,7 +364,7 @@ function vPlay(){
     const rows=ans.map(p=>{const v=!!res[p],x=ca[p],img=x&&typeof x.img==='string'&&/^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(x.img)?x.img:'',txt=x&&x.text?x.text:(img?'':'（未回答）');
       return `<div class="ans ${v?'ok':''}"><div class="ansh"><span class="mark" style="color:${v?'var(--ume)':'var(--ai)'}">${v?'○':'×'}</span><span class="who">${esc(pname(p))}</span>${can?`<span class="judge"><button class="btn small ${v?'sel':''}" data-act="mark" data-arg="${esc(p)}|1" aria-label="${esc(pname(p))}を正解にする">○</button><button class="btn small ${v?'':'selx'}" data-act="mark" data-arg="${esc(p)}|0" aria-label="${esc(pname(p))}を不正解にする">×</button></span>`:''}</div>${img?`<img class="drawn" src="${img}" alt="${esc(pname(p))}の手描き回答">`:''}${txt?`<div class="txt">${esc(txt)}</div>`:''}</div>`}).join('');
     const P=curPts(),d=P.ask[c]||0,nextOk=!judging&&canAct(a);
-    body=qcard+`<div class="card"><div class="turnhd"><h3>正解: ${esc(t&&t.answer||'—')}</h3><span class="mute">${judging?'判定中…':'結果'}</span></div><div class="answers">${rows}</div>
+    body=qcard+`<div class="card"><div class="turnhd"><h3>正解: ${esc(t&&t.answer||(t&&okImg(t.aimg)?'（絵）':'—'))}</h3><span class="mute">${judging?'判定中…':'結果'}</span></div>${t&&okImg(t.aimg)?`<img class="aimg" src="${t.aimg}" alt="正解の絵">`:''}<div class="answers">${rows}</div>
     ${judging&&isHost()&&a!==me&&S.players[a]&&S.players[a].online===false?`<div class="note">出題者との接続が切れています。<button class="btn small" data-act="skip">この問題を無効にして次へ</button></div>`:''}
     ${judging?`<p class="mute">文字の回答が正解と完全に一致したものは自動で○になっています。絵や表記ゆれは出題者が判定してください。</p>`:''}</div>
     <div class="card"><h3>${judging?'このままだと':'結果'}: 正解者${c}人 → ${esc(pname(a))}さん <span class="${d>0?'pos':d<0?'neg':''}">${sign(d)}点</span>${isSweet(P,c)&&!judging?' いい塩梅！':''}</h3>${meter(ans.length,c)}
@@ -413,8 +416,8 @@ const pad={full:true,tool:'pen',color:'#1f1b2b',size:8,undo:[],redo:[],dirty:fal
 let cv=null,cx=null,pendingRender=false,last=null;
 function padUI(t,my,status,mode){
   const col=HEX.test(pad.color)?pad.color:'#1f1b2b';
-  const ask=mode==='ask',qi=t&&okImg(t.qimg)?t.qimg:'';
-  return `<div class="pad full"><div class="padhead"><div class="padinfo"><div class="row" style="gap:8px"><h3>${ask?'問題の絵を描く':'あなたの回答'}</h3>${t&&t.genre?`<span class="chip">ジャンル: ${esc(t.genre)}</span>`:''}${timerChip()}</div>
+  const ask=String(mode||'').startsWith('ask'),qi=t&&okImg(t.qimg)?t.qimg:'';
+  return `<div class="pad full"><div class="padhead"><div class="padinfo"><div class="row" style="gap:8px"><h3>${ask?(mode==='aska'?'正解（想定解）の絵を描く':'問題の絵を描く'):'あなたの回答'}</h3>${t&&t.genre?`<span class="chip">ジャンル: ${esc(t.genre)}</span>`:''}${timerChip()}</div>
   ${ask?'<p class="mute">描き終わったら「描き終わった」を押して、出題フォームに戻ってください。</p>':t?`<p class="padq">${t.question?esc(t.question):(qi?'':'（問題は口頭で出題されています）')}</p>`:''}</div>
   ${qi?`<button class="qthumb" data-act="qbig" aria-label="問題の絵を大きく表示"><img src="${qi}" alt="問題の絵"></button>`:''}</div>
   <div class="tools" role="toolbar" aria-label="お絵かきツール">
@@ -489,7 +492,7 @@ function viewFor(pid){
   const bans=st.bans.map(b=>need&&b.r===g.br&&!allIn?(b.by===pid?Object.assign({},b,{pending:true}):{id:b.id,by:b.by,r:b.r,hidden:true,g:''}):b);
   const live=(gen,n)=>gen===g.gen&&n===g.turn&&(g.step==='judge'||g.step==='result');
   const players=st.players;
-  const turns={};for(const [k,t] of Object.entries(st.turns)){let x=t.done||t.asker===pid||live(t.gen,t.n)?t:Object.assign({},t,{answer:''});if(x.qimg&&!(t.gen===g.gen&&t.n===g.turn))x=Object.assign({},x,{qimg:''});turns[k]=x}
+  const turns={};for(const [k,t] of Object.entries(st.turns)){let x=t.done||t.asker===pid||live(t.gen,t.n)?t:Object.assign({},t,{answer:'',aimg:''});if((x.qimg||x.aimg)&&!(t.gen===g.gen&&t.n===g.turn))x=Object.assign({},x,{qimg:'',aimg:''});turns[k]=x}
   const answers={};for(const [k,a] of Object.entries(st.answers)){if(a.gen!==g.gen||a.n!==g.turn)continue;
     if(live(a.gen,a.n))answers[k]=a;else if(a.pid===pid)answers[k]={gen:a.gen,n:a.n,pid:a.pid,text:a.text,hasImg:!!a.img};else answers[k]={gen:a.gen,n:a.n,pid:a.pid,submitted:true}}
   return JSON.parse(JSON.stringify({game:g,players,turns,answers,bans}));
@@ -518,8 +521,8 @@ const R={
     const v=clip(d,24);if(!v)return 'ジャンルを入力してください';const ex=st.bans.find(b=>b.by===pid&&b.r===g.br);if(ex)ex.g=v;else st.bans.push({id:'b'+(++st.banSeq),g:v,by:pid,r:g.br})},
   start(pid){if(pid!==st.game.host||st.game.phase!=='ban')return 'できません';const ids=Object.keys(st.players);if(!ids.every(p=>st.bans.some(b=>b.by===p&&b.r===st.game.br)))return '全員のBANが決まっていません';
     for(let i=ids.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]]}Object.assign(st.game,{phase:'play',order:ids,turn:0,step:'ask'})},
-  ask(pid,d){const g=st.game;if(g.phase!=='play'||g.step!=='ask'||pid!==hAsker())return '出題者ではありません';const answer=clip(d&&d.answer,80);if(!answer)return '正解を入力してください';
-    st.turns[hk(g.gen,g.turn)]={gen:g.gen,n:g.turn,asker:pid,genre:clip(d.genre,30),question:clip(d.question,400),qimg:okImg(d.qimg)?d.qimg:'',answer,results:{},done:false};g.step='answer'},
+  ask(pid,d){const g=st.game;if(g.phase!=='play'||g.step!=='ask'||pid!==hAsker())return '出題者ではありません';const answer=clip(d&&d.answer,80),aimg=d&&okImg(d.aimg)?d.aimg:'';if(!answer&&!aimg)return '正解を文字か絵で入力してください';
+    st.turns[hk(g.gen,g.turn)]={gen:g.gen,n:g.turn,asker:pid,genre:clip(d.genre,30),question:clip(d.question,400),qimg:okImg(d.qimg)?d.qimg:'',aimg,answer,results:{},done:false};g.step='answer'},
   skip(pid){const g=st.game,ao=st.players[hAsker()];if(g.phase!=='play'||pid!==g.host||!(g.step==='ask'||(g.step==='judge'&&ao&&ao.online===false)))return 'できません';st.turns[hk(g.gen,g.turn)]={gen:g.gen,n:g.turn,asker:hAsker(),skip:true,done:true,results:{}};return R.next(pid,null,true)},
   answer(pid,d){const g=st.game;if(g.phase!=='play'||g.step!=='answer'||pid===hAsker()||!g.order.includes(pid))return '回答を受け付けていません';
     const text=clip(d&&d.text,80);let img=d&&typeof d.img==='string'?d.img:'';if(img&&(!/^data:image\/(png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(img)||img.length>500000))img='';
@@ -577,7 +580,7 @@ function startHost(c,name,saved,tries=0){
 function apply(s,now){
   if(now)clockOff=now-Date.now();
   const k=g=>g&&[g.gen,g.turn,g.step,g.phase,g.br].join('/');
-  if(S.game&&k(S.game)!==k(s.game))['genre','question','answer','myans','ban','unsel','xban','lowMode','qdraw','qprev','qbig','banOk'].forEach(x=>delete draft[x]);
+  if(S.game&&k(S.game)!==k(s.game))['genre','question','answer','myans','ban','unsel','xban','lowMode','qdraw','qprev','aprev','qbig','banOk'].forEach(x=>delete draft[x]);
   if(S.game&&S.game.phase!=='end'&&s.game&&s.game.phase==='end')setTimeout(celebrate,300);
   Object.assign(S,s);render();
 }
@@ -624,17 +627,20 @@ const A={
   mark(arg){act('mark',arg)},confirm(){act('confirm')},next(){act('next')},again(){act('again')},
   ban(){const v=clip(draft.ban,24);if(!v)return toast('ジャンルを入力してください');act('ban',v);delete draft.ban},
   ask(){const genre=clip(draft.genre,30),question=clip(draft.question,400),answer=clip(draft.answer,80);
-    if(!answer)return toast('正解を入力してください（判定に使います）');
+    if(!answer&&!draft.aprev)return toast('正解を文字か絵で入力してください');
     const hit=activeBans().map(b=>b.g).find(b=>genre&&(norm(genre).includes(norm(b))||norm(b).includes(norm(genre))));
     if(hit&&draft.banOk!==genre){draft.banOk=genre;return toast(`「${hit}」はBANされています。別ジャンルなら、もう一度「出題する」を押してください。`)}
-    delete draft.banOk;act('ask',{genre,question,answer,qimg:draft.qprev||''})},
+    delete draft.banOk;act('ask',{genre,question,answer,qimg:draft.qprev||'',aimg:draft.aprev||''})},
   answer(){const v=clip(draft.myans,80),img=pad.key===curKey()?exportPad():'';if(!v&&!img)return toast('絵を描くか、文字を入力してください');act('answer',{text:v,img});toast('回答を送信しました')},
   tool(k){if(['pen','eraser','fill'].includes(k)){pad.tool=k;render()}},
   color(c){if(HEX.test(c)){pad.color=c;if(pad.tool==='eraser')pad.tool='pen';render()}},
   undo(){if(!pad.undo.length)return;pad.redo.push(cx.getImageData(0,0,cv.width,cv.height));cx.putImageData(pad.undo.pop(),0,0);pad.dirty=true;render()},
   redo(){if(!pad.redo.length)return;pad.undo.push(cx.getImageData(0,0,cv.width,cv.height));cx.putImageData(pad.redo.pop(),0,0);pad.dirty=true;render()},
   clearPad(){if(!cv)return;snap();blank();pad.dirty=false;render()},
-  qdraw(){draft.qdraw=true;render()},qdone(){draft.qprev=pad.key===curKey()?exportPad():'';draft.qdraw=false;render()},qdrop(){draft.qprev='';if(cv){blank();pad.dirty=false;pad.undo=[];pad.redo=[]}render()},
+  qdraw(m){m=m==='a'?'a':'q';ensureCanvas();pad.key=curKey();blank();pad.undo=[];pad.redo=[];pad.dirty=false;draft.qdraw=m;
+    const src=draft[m+'prev'];if(src){const im=new Image();im.onload=()=>{cx.drawImage(im,0,0,cv.width,cv.height);pad.dirty=true};im.src=src}render()},
+  qdone(){const m=draft.qdraw;if(m)draft[m+'prev']=pad.key===curKey()?exportPad():'';draft.qdraw=false;render()},
+  qdrop(m){draft[(m==='a'?'a':'q')+'prev']='';render()},
   qbig(){draft.qbig=!draft.qbig;render()},
   setTime(arg){act('setTime',arg)},
   unsel(id){draft.unsel=id;render()},unban(){if(draft.unsel)act('unban',draft.unsel)},lowMode(m){draft.lowMode=m==='add'?'add':'remove';render()},addban(){const v=clip(draft.xban,24);if(!v)return toast('ジャンルを入力してください');act('addban',v)},revealBans(){act('revealBans')},nextRound(){act('nextRound')},pt(arg){act('pt',arg)},ptReset(){act('ptReset')}
@@ -669,8 +675,8 @@ setInterval(()=>{
   const g=G();if(!g||g.phase!=='play'||!g.deadline)return;const r=remain(g.deadline);if(r>0)return;
   const key=curKey()+'/'+g.step;if(autoKey===key)return;
   if(g.step==='answer'&&answerers(asker()).includes(me)){autoKey=key;const v=clip(draft.myans,80),img=pad.key===curKey()?exportPad():'';if(v||img){act('answer',{text:v,img});toast('時間切れ：書いた内容を送信しました')}}
-  else if(g.step==='ask'&&asker()===me){autoKey=key;if(draft.qdraw){draft.qprev=pad.key===curKey()?exportPad():'';draft.qdraw=false}
-    if(clip(draft.answer,80)){act('ask',{genre:clip(draft.genre,30),question:clip(draft.question,400),answer:clip(draft.answer,80),qimg:draft.qprev||''});toast('時間切れ：入力済みの内容で出題しました')}else toast('時間切れです（正解が未入力のため出題できません）')}
+  else if(g.step==='ask'&&asker()===me){autoKey=key;if(draft.qdraw){draft[draft.qdraw+'prev']=pad.key===curKey()?exportPad():'';draft.qdraw=false}
+    if(clip(draft.answer,80)||draft.aprev){act('ask',{genre:clip(draft.genre,30),question:clip(draft.question,400),answer:clip(draft.answer,80),qimg:draft.qprev||'',aimg:draft.aprev||''});toast('時間切れ：入力済みの内容で出題しました')}else toast('時間切れです（正解が未入力のため出題できません）')}
 },250);
 
 /* ---------- resume ---------- */
