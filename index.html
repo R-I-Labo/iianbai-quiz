@@ -115,6 +115,7 @@ input[type=range]{width:130px;min-height:0;padding:0;border:0;background:none;ac
 .pad.full .tools{gap:6px 12px}
 .pad.full .padhead h3{font-size:16px}
 .padfoot{display:grid;gap:6px}.padfoot .sent{margin:0}
+.note.warn{border-left-color:var(--ume);margin-bottom:16px}.seg2{margin:12px 0 4px}
 .donebar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.donebar .mute{margin-right:4px}
 .banband.many .ban{font-size:clamp(18px,2.4vw,24px);padding:4px 14px}
 body.lock{overflow:hidden}
@@ -149,7 +150,7 @@ body.lock{overflow:hidden}
 <body>
 <header class="top"><span class="logo">いい塩梅クイズ</span><span id="hdr" class="row"></span></header>
 <main class="wrap" id="app"><p class="mute">読み込み中…</p></main>
-<p class="credit">this page is vibecoded thing my friend fr4nker drafted</p>
+<p class="credit">this page is vibecoded thing my friend fr4nker drafted<br><span class="ver"></span></p>
 <div class="toast" id="toast" role="status"></div>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';document.head.appendChild(s)"></script>
 <script>
@@ -158,10 +159,10 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}return null};
 const ss=(k,v)=>{try{if(v===undefined)return sessionStorage.getItem(k);if(v===null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,v)}catch(e){}return null};
-const MIN=3,MAX=6,PFX='iianbai-quiz-v1-';
+const VER='2026.11.28-4',MIN=3,MAX=6,PFX='iianbai-quiz-v1-';
 const rid=()=>Math.random().toString(36).slice(2,12);
 let me=ss('iam_pid');if(!me){me='p'+rid();ss('iam_pid',me)}
-let code=null,role=null,peer=null,hostConn=null,st=null,busy=false,net='',retryT=null,slowT=null,slow=false;
+let verWarn=false,code=null,role=null,peer=null,hostConn=null,st=null,busy=false,net='',retryT=null,slowT=null,slow=false;
 const conns=new Map();
 const S={game:null,players:{},turns:{},answers:{},bans:[]};
 const draft={name:ls('iam_name')||'',code:''};
@@ -228,7 +229,7 @@ function vHome(){
   <tr><td>全員</td><td class="n">+1</td><td class="n">0</td></tr><tr><td><b>ちょうど2人</b></td><td class="n">+1</td><td class="n pos">+2</td></tr>
   <tr><td>1人</td><td class="n">+1</td><td class="n">0</td></tr><tr><td>0人</td><td class="n">—</td><td class="n neg">−2</td></tr></tbody></table>
   <p class="mute">4人プレイの場合。得点はホストがゲーム開始前に自由に変更できます。</p></div>
-  <div><h2>ジャンルBAN</h2><p>開始前に1人1つずつ出題禁止ジャンルを決めます。全員が決めるまで中身は伏せられます。1周ごとに全員が1つずつ追加し、最下位の人は1つ解除できます（4人なら4→7→10種類）。</p>
+  <div><h2>ジャンルBAN</h2><p>開始前に1人1つずつ出題禁止ジャンルを決めます。全員が決めるまで中身は伏せられます。1周ごとに全員が1つずつ追加し、最下位の人はさらに1つ解除するか追加するかを選べます。</p>
   <h2 class="sub">ご注意</h2><p class="mute">部屋を作った人のブラウザがゲームを管理します。部屋を作った人はゲーム中このページを閉じないでください。</p></div></div></section>`;
 }
 
@@ -265,7 +266,7 @@ function vLobby(){
   <p>招待リンクを送るか、このページのURLと部屋コードを友達に伝えてください。</p><div class="row"><button class="btn small primary" data-act="copyLink">招待リンクをコピー</button><button class="btn small" data-act="copy">コードをコピー</button></div></div>
   <div class="card"><h2>参加者 ${n}人</h2><p class="mute">${MIN}〜${MAX}人で遊べます。</p>${plist(false)}</div>
   ${isHost()?`<div class="card"><h3>周回数（1人あたりの出題回数）</h3><div class="row" style="margin-top:10px">${[1,2,3,4,5].map(r=>`<button class="btn small ${g.rounds===r?'primary':''}" data-act="rounds" data-arg="${r}">${r}回</button>`).join('')}</div>
-  <p class="mute">全${n*(g.rounds||1)}問。1周ごとに全員がBANを1つ追加し、最下位の人が1つ解除できます。</p><div class="row"><button class="btn primary" data-act="toBan" ${n<MIN||n>MAX?'disabled':''}>BANジャンル決めへ進む</button>${n<MIN?`<span class="mute">あと${MIN-n}人必要です</span>`:''}${n>MAX?`<span class="mute">${MAX}人までです</span>`:''}</div></div>`
+  <p class="mute">全${n*(g.rounds||1)}問。1周ごとに全員がBANを1つ追加し、最下位の人はさらに1つ解除か追加を選べます。</p><div class="row"><button class="btn primary" data-act="toBan" ${n<MIN||n>MAX?'disabled':''}>BANジャンル決めへ進む</button>${n<MIN?`<span class="mute">あと${MIN-n}人必要です</span>`:''}${n>MAX?`<span class="mute">${MAX}人までです</span>`:''}</div></div>`
   :`<div class="note">ホストの開始を待っています…（${g.rounds||1}周）</div>`}</div>
   <aside class="side">${ptsCard()}</aside></div>`;
 }
@@ -281,18 +282,21 @@ function vBan(){
 function vRban(){
   const g=G(),ids=order(),k=(g.br||0)+1,inGame=ids.includes(me),side=`<aside class="side"><div class="card"><h3>スコア</h3>${plist(true)}</div></aside>`;
   if(g.step==='add'){const pr=banProgress(ids);
-    return `<div class="grid"><div class="stage"><div class="card"><p class="mute">${k-1}周目が終わりました</p><h2>${k}周目の前に BANを1つ追加</h2><p>全員が1つずつBANを追加します。全員が決めるまで他の人には見えません。そのあと最下位の人が1つ解除できます。</p>${inGame?banForm():'<p class="mute">観戦中です。</p>'}</div>
+    return `<div class="grid"><div class="stage"><div class="card"><p class="mute">${k-1}周目が終わりました</p><h2>${k}周目の前に BANを1つ追加</h2><p>全員が1つずつBANを追加します。全員が決めるまで他の人には見えません。そのあと最下位の人がBANを1つ解除するか、1つ追加するかを選べます。</p>${inGame?banForm():'<p class="mute">観戦中です。</p>'}</div>
     <div class="card"><h3>決定 ${pr.done}/${ids.length}人</h3>${pr.html}${isHost()?`<div class="row" style="margin-top:16px"><button class="btn primary" data-act="revealBans" ${pr.all?'':'disabled'}>公開して解除へ進む</button>${pr.all?'':'<span class="mute">全員の決定を待っています</span>'}</div>`:''}</div></div>${side}</div>`;
   }
   const {sc}=scores(),low=lowestOf(S),bs=activeBans(),sel=draft.unsel,by=g.unbanBy||[],canUn=low.includes(me)&&!by.includes(me);
-  const offs=(S.bans||[]).filter(b=>b.off&&b.offR===g.br),waiting=low.filter(p=>!by.includes(p));
-  return `<div class="grid"><div class="stage"><div class="card"><h2>最下位のBAN解除</h2>
-  <p>最下位：<b>${low.map(p=>esc(pname(p))).join('・')}</b>（${low.length?sc[low[0]]:0}点）${low.length>1?`。同点のため、${low.length}人それぞれが1つずつ解除できます。`:''}</p>
-  ${offs.map(b=>`<p class="sent">「${esc(b.g)}」が解除されました（${esc(pname(b.offBy))}さん）</p>`).join('')}
-  ${canUn?`<p>解除するジャンルを1つ選んでください。</p><div class="unbans">${bs.map(b=>`<button class="btn ${sel===b.id?'primary':''}" data-act="unsel" data-arg="${esc(b.id)}" aria-pressed="${sel===b.id}">${esc(b.g)}</button>`).join('')}</div>
+  const offs=(S.bans||[]).filter(b=>b.off&&b.offR===g.br),adds=(S.bans||[]).filter(b=>b.extra&&b.r===g.br),waiting=low.filter(p=>!by.includes(p));
+  const mode=draft.lowMode||'remove';
+  return `<div class="grid"><div class="stage"><div class="card"><h2>最下位のボーナス</h2>
+  <p>最下位：<b>${low.map(p=>esc(pname(p))).join('・')}</b>（${low.length?sc[low[0]]:0}点）。BANを<b>1つ解除</b>するか<b>1つ追加</b>するかを選べます。${low.length>1?`同点のため、${low.length}人それぞれが選べます。`:''}</p>
+  ${offs.map(b=>`<p class="sent">「${esc(b.g)}」が解除されました（${esc(pname(b.offBy))}さん）</p>`).join('')}${adds.map(b=>`<p class="sent">「${esc(b.g)}」がBANに追加されました（${esc(pname(b.by))}さん）</p>`).join('')}
+  ${canUn?`<div class="row seg2" role="group" aria-label="どちらにするか"><button class="btn small ${mode==='remove'?'primary':''}" data-act="lowMode" data-arg="remove" aria-pressed="${mode==='remove'}">BANを1つ解除</button><button class="btn small ${mode==='add'?'primary':''}" data-act="lowMode" data-arg="add" aria-pressed="${mode==='add'}">BANを1つ追加</button></div>
+    ${mode==='remove'?`<p>解除するジャンルを1つ選んでください。</p><div class="unbans">${bs.map(b=>`<button class="btn ${sel===b.id?'primary':''}" data-act="unsel" data-arg="${esc(b.id)}" aria-pressed="${sel===b.id}">${esc(b.g)}</button>`).join('')}</div>
      <div class="row" style="margin-top:14px"><button class="btn primary" data-act="unban" ${sel&&bs.some(b=>b.id===sel)?'':'disabled'}>選んだジャンルを解除する</button></div>`
-   :waiting.length?`<p class="mute">${esc(waiting.map(p=>pname(p)).join('・'))}さんが解除するジャンルを選んでいます…</p>`:''}
-  ${isHost()?`<div class="row" style="margin-top:18px"><button class="btn ${waiting.length?'':'primary'}" data-act="nextRound">${waiting.length?'解除を待たずに'+k+'周目を始める':k+'周目を始める'}</button></div>`:''}</div></div>${side}</div>`;
+    :`<label for="xban">追加するジャンル</label><div class="row"><input id="xban" data-d data-enter="addban" maxlength="24" placeholder="例: 鉄道" value="${esc(draft.xban||'')}"><button class="btn primary" data-act="addban">BANに追加する</button></div>`}`
+   :waiting.length?`<p class="mute">${esc(waiting.map(p=>pname(p)).join('・'))}さんが選んでいます…</p>`:''}
+  ${isHost()?`<div class="row" style="margin-top:18px"><button class="btn ${waiting.length?'':'primary'}" data-act="nextRound">${waiting.length?'待たずに'+k+'周目を始める':k+'周目を始める'}</button></div>`:''}</div></div>${side}</div>`;
 }
 
 function vPlay(){
@@ -345,7 +349,7 @@ function vEnd(){
 }
 
 function view(){
-  const banner=net==='lost'?'<div class="note">ホストとの接続が切れました。再接続しています…</div>':net==='neterr'?'<div class="note">接続サーバーにつながりません。通信環境を確認してください。</div>':'';
+  const banner=(verWarn?'<div class="note warn">部屋を作った人とページの版が違うため、表示がずれることがあります。全員ページを再読み込み（PCは Ctrl+Shift+R、スマホは再読み込み）してください。</div>':'')+(net==='lost'?'<div class="note">ホストとの接続が切れました。再接続しています…</div>':net==='neterr'?'<div class="note">接続サーバーにつながりません。通信環境を確認してください。</div>':'');
   if(!S.game){
     if(net==='connecting'||net==='lost')return `<div class="card"><h2>接続中…</h2><p class="mute">部屋 ${esc(code||'')} に接続しています。</p>${slow?`<div class="note" style="margin:12px 0">時間がかかっています。${role==='host'?'前回の部屋の情報がサーバーに残っている場合、解放まで最大1分ほどかかります。':'ホストが部屋を開いたままか、部屋コードが正しいか確認してください。学校・会社などのネットワークでは接続できないことがあります。'}</div>`:''}<button class="btn" data-act="leave">やめる</button></div>`;
     return banner+vHome();
@@ -452,7 +456,7 @@ function viewFor(pid){
 }
 function commit(){
   ss('iam_hstate_'+code,JSON.stringify(st));
-  for(const [c,pid] of conns)if(c.open)try{c.send({t:'state',s:viewFor(pid)})}catch(e){}
+  for(const [c,pid] of conns)if(c.open)try{c.send({t:'state',s:viewFor(pid),v:VER})}catch(e){}
   apply(viewFor(me));
 }
 const hAsker=()=>st.game.order[st.game.turn%st.game.order.length];
@@ -484,6 +488,9 @@ const R={
     if(!lowestOf(st).includes(pid))return '最下位の人だけが解除できます';if(g.unbanBy.includes(pid))return 'すでに解除しました';
     const b=st.bans.find(x=>x.id===d&&!x.off);if(!b)return 'そのジャンルは見つかりません';
     Object.assign(b,{off:true,offBy:pid,offR:g.br});g.unbanBy.push(pid);g.unbanned=lowestOf(st).every(p=>g.unbanBy.includes(p))},
+  addban(pid,d){const g=st.game;if(g.phase!=='rban'||g.step!=='remove')return 'いまは追加できません';g.unbanBy=g.unbanBy||[];
+    if(!lowestOf(st).includes(pid))return '最下位の人だけが選べます';if(g.unbanBy.includes(pid))return 'すでに選びました';
+    const v=clip(d,24);if(!v)return 'ジャンルを入力してください';st.bans.push({id:'b'+(++st.banSeq),g:v,by:pid,r:g.br,extra:true});g.unbanBy.push(pid);g.unbanned=lowestOf(st).every(p=>g.unbanBy.includes(p))},
   nextRound(pid){const g=st.game;if(pid!==g.host||g.phase!=='rban'||g.step!=='remove')return 'できません';g.phase='play';g.step='ask'},
   pt(pid,d){const g=st.game;if(pid!==g.host||g.phase!=='lobby')return 'ゲーム開始前にホストだけが変更できます';const n=Object.keys(st.players).length,P=effPts(g,n),[key,v]=String(d).split('|'),x=+v;if(x!==1&&x!==-1)return 'できません';
     if(key==='ans')P.ans=Math.max(0,Math.min(5,P.ans+x));else{const k=+String(key).slice(1);if(!(k>=0&&k<P.ask.length))return 'できません';P.ask[k]=Math.max(-5,Math.min(5,P.ask[k]+x))}g.pts=P;g.ptsCustom=true},
@@ -493,7 +500,8 @@ const R={
 };
 function hostMsg(conn,m){
   if(!m||typeof m!=='object')return;
-  if(m.t==='hello'){const pid=clip(m.pid,40).replace(/[^\w-]/g,'');if(!pid)return;const name=clip(m.name,16)||'名無し';
+  if(m.t==='hello'){if(m.v!==VER)try{conn.send({t:'err',m:'ホストとページの版が違います。ページを再読み込み（Ctrl+Shift+R）してください'})}catch(e){}
+    const pid=clip(m.pid,40).replace(/[^\w-]/g,'');if(!pid)return;const name=clip(m.name,16)||'名無し';
     conns.set(conn,pid);
     if(st.players[pid]){st.players[pid].name=name;st.players[pid].online=true}
     else if(st.game.phase==='lobby'){if(Object.keys(st.players).length>=MAX){try{conn.send({t:'err',m:'この部屋は満員です（観戦で参加しています）'})}catch(e){}}else st.players[pid]={name,joined:Date.now(),online:true}}
@@ -520,7 +528,7 @@ function startHost(c,name,saved,tries=0){
 /* ---------- client ---------- */
 function apply(s){
   const k=g=>g&&[g.gen,g.turn,g.step,g.phase,g.br].join('/');
-  if(S.game&&k(S.game)!==k(s.game))['genre','question','answer','myans','ban','unsel'].forEach(x=>delete draft[x]);
+  if(S.game&&k(S.game)!==k(s.game))['genre','question','answer','myans','ban','unsel','xban','lowMode'].forEach(x=>delete draft[x]);
   Object.assign(S,s);render();
 }
 function startClient(c,name){
@@ -537,8 +545,8 @@ function startClient(c,name){
 function retry(c,name,ms){clearTimeout(retryT);retryT=setTimeout(()=>{if(role==='client'&&net!=='ok')connectHost(c,name)},ms)}
 function connectHost(c,name){
   const conn=peer.connect(PFX+c,{reliable:true});hostConn=conn;setTimeout(()=>{if(role==='client'&&hostConn===conn&&!conn.open){try{conn.close()}catch(e){}retry(c,name,500)}},12000);
-  conn.on('open',()=>{net='ok';conn.send({t:'hello',pid:me,name});ss('iam_room',c);ss('iam_role','client');setHash(c);render()});
-  conn.on('data',m=>{if(!m||typeof m!=='object')return;if(m.t==='state')apply(m.s);else if(m.t==='err')toast(String(m.m||''));else if(m.t==='kicked'){toast('ホストにより部屋から外されました');stop()}});
+  conn.on('open',()=>{net='ok';conn.send({t:'hello',pid:me,name,v:VER});ss('iam_room',c);ss('iam_role','client');setHash(c);render()});
+  conn.on('data',m=>{if(!m||typeof m!=='object')return;if(m.t==='state'){const w=m.v!==VER;if(w!==verWarn){verWarn=w}apply(m.s)}else if(m.t==='err')toast(String(m.m||''));else if(m.t==='kicked'){toast('ホストにより部屋から外されました');stop()}});
   conn.on('close',()=>{if(role!=='client'||conn!==hostConn)return;net='lost';render();retry(c,name,3000)});
 }
 function stop(){
@@ -577,7 +585,7 @@ const A={
   redo(){if(!pad.redo.length)return;pad.undo.push(cx.getImageData(0,0,cv.width,cv.height));cx.putImageData(pad.redo.pop(),0,0);pad.dirty=true;render()},
   clearPad(){if(!cv)return;snap();blank();pad.dirty=false;render()},
   full(){pad.full=!pad.full;render();if(pad.full)try{scrollTo(0,0)}catch(e){}},
-  unsel(id){draft.unsel=id;render()},unban(){if(draft.unsel)act('unban',draft.unsel)},revealBans(){act('revealBans')},nextRound(){act('nextRound')},pt(arg){act('pt',arg)},ptReset(){act('ptReset')}
+  unsel(id){draft.unsel=id;render()},unban(){if(draft.unsel)act('unban',draft.unsel)},lowMode(m){draft.lowMode=m==='add'?'add':'remove';render()},addban(){const v=clip(draft.xban,24);if(!v)return toast('ジャンルを入力してください');act('addban',v)},revealBans(){act('revealBans')},nextRound(){act('nextRound')},pt(arg){act('pt',arg)},ptReset(){act('ptReset')}
 };
 
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='thick'){pad.size=Math.max(1,Math.min(60,+t.value||8));paintDot();return}if(t.id==='colorpick'&&HEX.test(t.value)){pad.color=t.value;if(pad.tool==='eraser')pad.tool='pen';paintDot();return}if(t.dataset&&'d' in t.dataset){draft[t.id]=t.id==='code'?t.value.toUpperCase():t.value;if(t.id==='code')t.value=draft.code}});
@@ -588,6 +596,7 @@ document.addEventListener('keydown',e=>{const t=e.target;if(e.key==='Escape'&&pa
 
 /* ---------- resume ---------- */
 function boot(){
+  {const v=document.querySelector('.ver');if(v)v.textContent='ver '+VER}
   const h=(location.hash||'').slice(1).toUpperCase(),hc=/^[A-Z0-9]{4}$/.test(h)?h:null,room=ss('iam_room'),r=ss('iam_role'),name=ls('iam_name');
   if(hc)draft.code=hc;
   if(room&&(!hc||hc===room)&&name){
